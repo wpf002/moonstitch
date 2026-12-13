@@ -18,7 +18,7 @@ const Env = z
     SAFETY_MODEL: z.string().default("claude-haiku-5-5"),
     IMAGE_PROVIDER: z.enum(["openai", "none"]).default("none"),
     OPENAI_API_KEY: z.string().default(""),
-    OPENAI_IMAGE_MODEL: z.string().default("gpt-image-1"),
+    OPENAI_IMAGE_MODEL: z.string().default("gpt-image-2"),
     FREE_DAILY_STORIES: z.coerce.number().int().min(0).default(3),
     PLUS_DAILY_STORIES: z.coerce.number().int().min(0).default(20),
     GLOBAL_DAILY_STORY_CAP: z.coerce.number().int().min(0).default(500),

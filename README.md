@@ -4,7 +4,7 @@ A native iOS app that writes a new bedtime story every night with your kid as th
 
 ## Status
 
-API built and tested against Postgres (23 tests). iOS app builds and passes its unit tests (18) on the iOS 27 simulator. No live Claude or image calls have run yet (needs API keys). Not deployed.
+API built and tested against Postgres (23 tests). iOS app builds and passes its unit tests (18) on the iOS 27 simulator. Live story writing (Claude) and cover illustration (gpt-image-2) verified end to end in the simulator. Not deployed.
 
 ## Stack
 
@@ -13,7 +13,7 @@ API built and tested against Postgres (23 tests). iOS app builds and passes its 
 | iOS app       | SwiftUI, SwiftData, Kokoro neural voice via sherpa-onnx v1.13.4 (on-device), AVSpeechSynthesizer + Personal Voice fallback (iOS 17+) |
 | API           | Fastify 5, TypeScript (strict)                                     |
 | Story model   | Claude via `@anthropic-ai/sdk` (writer + separate safety reviewer) |
-| Illustrations | OpenAI Images API (`gpt-image-1`), optional                        |
+| Illustrations | OpenAI Images API (`gpt-image-2`), optional                        |
 | ORM / DB      | Prisma 7 (driver adapter `@prisma/adapter-pg`) / Postgres          |
 | Monorepo      | pnpm workspaces + Turborepo                                        |
 | Hosting       | Railway                                                            |
@@ -56,7 +56,7 @@ Debug builds talk to `http://localhost:3000`; Release builds use the URL in `app
 | `SAFETY_MODEL`              | No (`claude-haiku-5-5`)    | Model that reviews each story                              |
 | `IMAGE_PROVIDER`            | No (`none`)                | `openai` to draw pictures, `none` for text only            |
 | `OPENAI_API_KEY`            | If `IMAGE_PROVIDER=openai` | platform.openai.com > API keys                             |
-| `OPENAI_IMAGE_MODEL`        | No (`gpt-image-1`)         | OpenAI image model                                         |
+| `OPENAI_IMAGE_MODEL`        | No (`gpt-image-2`)         | OpenAI image model                                         |
 | `FREE_DAILY_STORIES`        | No (3)                     | Stories per free device per UTC day                        |
 | `PLUS_DAILY_STORIES`        | No (20)                    | Stories per Plus device per UTC day                        |
 | `GLOBAL_DAILY_STORY_CAP`    | No (500)                   | Hard cap across all devices per day (cost breaker)         |
