@@ -15,6 +15,7 @@ pnpm lint
 pnpm test                # vitest integration tests, need TEST_DATABASE_URL
 pnpm dev                 # API on :3000 with tsx watch, reads ../../.env
 
+cd apps/ios && ./scripts/fetch-voice-model.sh   # sherpa-onnx + Kokoro model into apps/ios/Vendor (gitignored)
 cd apps/ios && xcodegen generate     # makes Moonstitch.xcodeproj (gitignored)
 xcrun simctl list devices available  # pick a simulator name
 xcodebuild -project apps/ios/Moonstitch.xcodeproj -scheme Moonstitch \
@@ -29,7 +30,7 @@ xcodebuild -project apps/ios/Moonstitch.xcodeproj -scheme Moonstitch \
 - `apps/api/src/auth.ts`: device tokens (`ms_` + 32 random bytes, only the SHA-256 is stored).
 - `packages/types`: zod request schema and the `{{HERO}}` / `{{SIDEKICK}}` tokens. Shared by API and tests.
 - `packages/db`: Prisma 7 schema, migrations, `createPrisma()` with the pg driver adapter.
-- `apps/ios/Moonstitch`: SwiftUI app. `API/APIClient.swift` (actor, Keychain token), `Story/Personalizer.swift` (fills names), `Story/Narrator.swift` (AVSpeechSynthesizer, voice ranking, SSML pacing), `Story/MoonPhase.swift`, `Theme/` (palette, type, stitched components), `Views/`.
+- `apps/ios/Moonstitch`: SwiftUI app. `API/APIClient.swift` (actor, Keychain token), `Story/Personalizer.swift` (fills names), `Story/Narrator.swift` (voice ranking, SSML pacing, sentence split, playback), `Story/NeuralVoice.swift` (Kokoro speakers, sherpa-onnx C API, AVAudioEngine clip player), `Story/MoonPhase.swift`, `Theme/` (palette, type, stitched components), `Views/`.
 
 ## Rules
 
