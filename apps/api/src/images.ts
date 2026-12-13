@@ -33,7 +33,7 @@ export class OpenAIImageGenerator implements ImageGenerator {
         model: this.model,
         prompt,
         n: 1,
-        size: "1024x1024",
+        size: "1536x1024",
         quality: "low",
         output_format: "jpeg",
         output_compression: 80,

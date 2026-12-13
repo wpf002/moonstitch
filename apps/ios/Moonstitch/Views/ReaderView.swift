@@ -247,11 +247,14 @@ private struct Picture: View {
     let page: StoryPageDTO
     let theme: Theme?
 
+    /// Matches the 1536x1024 images the API requests, and holds the same frame before the picture arrives.
+    private static let aspect: CGFloat = 1.5
+
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.art, style: .continuous) }
 
     var body: some View {
         Color.clear
-            .aspectRatio(page.imageStatus == "READY" ? 1 : 1.6, contentMode: .fit)
+            .aspectRatio(Self.aspect, contentMode: .fit)
             .overlay { art }
             .clipShape(shape)
             .stitched(shape, color: Palette.moon.opacity(0.3), inset: 7)
