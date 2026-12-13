@@ -1,0 +1,217 @@
+import Foundation
+import Security
+
+// MARK: - DTOs (mirror packages/types)
+
+struct StoryRequest: Encodable {
+    let ageYears: Int
+    let pronoun: String
+    let theme: String
+    let mood: String
+    let lengthMinutes: Int
+    let interests: [String]
+    let sidekickKind: String?
+}
+
+struct StoryPageDTO: Decodable, Hashable {
+    let index: Int
+    let text: String
+    let imageStatus: String
+    let imageUrl: String?
+
+    var isWaitingForImage: Bool { imageStatus == "PENDING" }
+}
+
+struct StoryDTO: Decodable, Hashable, Identifiable {
+    let id: String
+    let title: String
+    let theme: String
+    let mood: String
+    let lengthMinutes: Int
+    let createdAt: String
+    let pages: [StoryPageDTO]
+}
+
+struct StorySummaryDTO: Decodable, Hashable, Identifiable {
+    let id: String
+    let title: String
+    let theme: String
+    let createdAt: String
+    let coverUrl: String?
+}
+
+struct MeDTO: Decodable {
+    let plan: String
+    let storiesToday: Int
+    let dailyLimit: Int
+
+    var remaining: Int { max(0, dailyLimit - storiesToday) }
+}
+
+private struct ErrorDTO: Decodable {
+    let error: String
+    let message: String
+}
+
+enum APIError: LocalizedError {
+    case server(code: String, message: String, status: Int)
+    case badResponse
+    case misconfigured
+
+    var errorDescription: String? {
+        switch self {
+        case .server(_, let message, _): message
+        case .badResponse: "The story server sent something unexpected."
+        case .misconfigured: "The app is missing its server address."
+        }
+    }
+
+    var isDailyLimit: Bool {
+        if case let .server(code, _, _) = self { return code == "daily_limit" }
+        return false
+    }
+}
+
+// MARK: - Client
+
+actor APIClient {
+    static let shared = APIClient()
+
+    private let session: URLSession
+    private let baseURL: URL?
+    private let decoder = JSONDecoder()
+    private let encoder = JSONEncoder()
+    private let imageCache = NSCache<NSString, NSData>()
+
+    init(session: URLSession = .shared, bundle: Bundle = .main) {
+        self.session = session
+        let raw = bundle.object(forInfoDictionaryKey: "APIBaseURL") as? String
+        self.baseURL = raw.flatMap(URL.init(string:))
+        imageCache.countLimit = 60
+    }
+
+    func me() async throws -> MeDTO {
+        try await send("GET", "/v1/me")
+    }
+
+    func createStory(_ request: StoryRequest) async throws -> StoryDTO {
+        try await send("POST", "/v1/stories", body: try encoder.encode(request), timeout: 150)
+    }
+
+    func story(id: String) async throws -> StoryDTO {
+        try await send("GET", "/v1/stories/\(id)")
+    }
+
+    func stories() async throws -> [StorySummaryDTO] {
+        struct Page: Decodable { let stories: [StorySummaryDTO] }
+        let page: Page = try await send("GET", "/v1/stories?limit=50")
+        return page.stories
+    }
+
+    func deleteStory(id: String) async throws {
+        _ = try await raw("DELETE", "/v1/stories/\(id)")
+    }
+
+    func image(path: String) async throws -> Data {
+        if let hit = imageCache.object(forKey: path as NSString) { return hit as Data }
+        let data = try await raw("GET", path)
+        imageCache.setObject(data as NSData, forKey: path as NSString)
+        return data
+    }
+
+    // MARK: Plumbing
+
+    private func send<T: Decodable>(_ method: String, _ path: String, body: Data? = nil,
+                                    timeout: TimeInterval = 30) async throws -> T {
+        let data = try await raw(method, path, body: body, timeout: timeout)
+        do { return try decoder.decode(T.self, from: data) } catch { throw APIError.badResponse }
+    }
+
+    private func raw(_ method: String, _ path: String, body: Data? = nil,
+                     timeout: TimeInterval = 30, retried: Bool = false) async throws -> Data {
+        guard let baseURL, let url = URL(string: path, relativeTo: baseURL) else { throw APIError.misconfigured }
+        var req = URLRequest(url: url, timeoutInterval: timeout)
+        req.httpMethod = method
+        let token = try await token()
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let body {
+            req.httpBody = body
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+
+        let (data, response) = try await session.data(for: req)
+        guard let http = response as? HTTPURLResponse else { throw APIError.badResponse }
+
+        // Server no longer knows this install: get a fresh token once.
+        if http.statusCode == 401 && !retried {
+            Keychain.delete(Self.tokenKey)
+            return try await raw(method, path, body: body, timeout: timeout, retried: true)
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            if let err = try? decoder.decode(ErrorDTO.self, from: data) {
+                throw APIError.server(code: err.error, message: err.message, status: http.statusCode)
+            }
+            throw APIError.server(code: "http_\(http.statusCode)", message: "Server error \(http.statusCode)",
+                                  status: http.statusCode)
+        }
+        return data
+    }
+
+    private static let tokenKey = "device-token"
+
+    private func token() async throws -> String {
+        if let existing = Keychain.read(Self.tokenKey) { return existing }
+        guard let baseURL, let url = URL(string: "/v1/devices", relativeTo: baseURL) else {
+            throw APIError.misconfigured
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        let (data, response) = try await session.data(for: req)
+        guard (response as? HTTPURLResponse)?.statusCode == 201 else { throw APIError.badResponse }
+        struct TokenDTO: Decodable { let token: String }
+        let token = try decoder.decode(TokenDTO.self, from: data).token
+        Keychain.save(token, for: Self.tokenKey)
+        return token
+    }
+}
+
+// MARK: - Keychain
+
+enum Keychain {
+    private static let service = "com.fotiventures.moonstitch"
+
+    static func read(_ key: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: key,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess,
+              let data = out as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func save(_ value: String, for key: String) {
+        delete(key)
+        let item: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: key,
+            kSecValueData as String: Data(value.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    static func delete(_ key: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: key,
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+}

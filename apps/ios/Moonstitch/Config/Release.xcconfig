@@ -1,0 +1,2 @@
+// Production API on Railway. Replace with the service domain after the first deploy.
+API_BASE_URL = https:/$()/moonstitch-api.up.railway.app

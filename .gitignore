@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.turbo/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+packages/db/src/generated/
+# iOS
+apps/ios/*.xcodeproj/
+apps/ios/build/
+xcuserdata/
+DerivedData/
+apps/ios/Moonstitch/Config/Secrets.xcconfig
