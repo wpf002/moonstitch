@@ -4,13 +4,13 @@ A native iOS app that writes a new bedtime story every night with your kid as th
 
 ## Status
 
-API built and tested against Postgres (23 tests). iOS app written, not yet compiled in Xcode. No live Claude or image calls have run yet (needs API keys). Not deployed.
+API built and tested against Postgres (23 tests). iOS app builds and passes its unit tests (13) on the iOS 26 simulator. No live Claude or image calls have run yet (needs API keys). Not deployed.
 
 ## Stack
 
 | Layer         | Choice                                                             |
 | ------------- | ------------------------------------------------------------------ |
-| iOS app       | SwiftUI, SwiftData, AVSpeechSynthesizer (iOS 17+)                  |
+| iOS app       | SwiftUI, SwiftData, AVSpeechSynthesizer + Personal Voice (iOS 17+) |
 | API           | Fastify 5, TypeScript (strict)                                     |
 | Story model   | Claude via `@anthropic-ai/sdk` (writer + separate safety reviewer) |
 | Illustrations | OpenAI Images API (`gpt-image-1`), optional                        |
@@ -125,4 +125,4 @@ Deploy by pushing to `main`, or `railway up` from the repo root.
 
 - Device tokens are free to mint. The per-IP limit and global daily cap bound the cost, but App Attest should gate `POST /v1/devices` before launch.
 - No paywall yet: `Plan.PLUS` exists in the database but nothing sets it. StoreKit 2 subscription is the next piece.
-- No app icon artwork.
+- Narration uses the best voice installed on the phone. Without a downloaded Premium voice (Settings > Accessibility > Spoken Content > Voices) or Personal Voice, it falls back to the compact Samantha voice.

@@ -3,6 +3,10 @@ import SwiftUI
 
 @main
 struct MoonstitchApp: App {
+    init() {
+        Chrome.configure()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

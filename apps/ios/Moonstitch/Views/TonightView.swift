@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TonightView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \Kid.createdAt) private var kids: [Kid]
 
     @State private var kidId: UUID?
@@ -15,118 +16,166 @@ struct TonightView: View {
     @State private var opened: OpenedStory?
 
     private var kid: Kid? { kids.first { $0.id == kidId } ?? kids.first }
+    private var outOfStories: Bool { me?.remaining == 0 }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 NightBackground()
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 26) {
+                    VStack(alignment: .leading, spacing: Space.xxl) {
                         header
                         if kids.count > 1 { kidPicker }
                         themeGrid
-                        section("Mood") {
-                            HStack { ForEach(Mood.allCases) { m in Chip(label: m.label, selected: mood == m) { mood = m } } }
+                        VStack(alignment: .leading, spacing: Space.m) {
+                            SectionLabel("Mood")
+                            PillPicker(options: Mood.allCases, selection: $mood) { $0.label }
                         }
-                        section("Length") {
-                            HStack { ForEach(StoryLength.allCases) { l in Chip(label: l.label, selected: length == l) { length = l } } }
-                        }
-                        if let error {
-                            Text(error).font(Typeface.ui(.callout)).foregroundStyle(Palette.ember)
+                        VStack(alignment: .leading, spacing: Space.m) {
+                            SectionLabel("Length")
+                            PillPicker(options: StoryLength.allCases, selection: $length) { $0.label }
                         }
                     }
-                    .padding(20)
-                    .padding(.bottom, 90)
+                    .padding(.horizontal, Space.screen)
+                    .padding(.top, Space.l)
+                    .padding(.bottom, 140)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
-                VStack {
-                    Spacer()
-                    writeButton.padding(.horizontal, 20).padding(.bottom, 12)
-                }
+                .scrollIndicators(.hidden)
             }
+            .safeAreaInset(edge: .bottom) { writeBar }
             .toolbar(.hidden, for: .navigationBar)
             .task { me = try? await APIClient.shared.me() }
             .fullScreenCover(item: $opened) { open in
                 ReaderView(story: open.story, kid: open.kid)
             }
+            .overlay {
+                if writing {
+                    WritingOverlay(heroName: kid?.name ?? "")
+                        .transition(.opacity)
+                }
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: writing)
         }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Tonight").font(Typeface.title(36)).foregroundStyle(Palette.moon)
+        let phase = MoonPhase.on(.now)
+        return VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                Image(systemName: phase.symbol).foregroundStyle(Palette.lamp)
+                Text("\(Date.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) · \(phase.label)")
+            }
+            .font(Typeface.ui(.footnote, weight: .medium))
+            .foregroundStyle(Palette.haze)
+            .accessibilityElement(children: .combine)
+
+            Text("Tonight")
+                .font(Typeface.title(44))
+                .foregroundStyle(Palette.moon)
+                .accessibilityAddTraits(.isHeader)
             if let kid {
-                Text("A story for \(kid.name)").font(Typeface.ui(.title3)).foregroundStyle(Palette.haze)
+                Text("A story for \(Text(kid.name).foregroundStyle(Palette.lamp))")
+                    .font(Typeface.story(22))
+                    .foregroundStyle(Palette.moon.opacity(0.85))
             }
         }
-        .padding(.top, 12)
     }
 
     private var kidPicker: some View {
-        section("For") {
+        VStack(alignment: .leading, spacing: Space.m) {
+            SectionLabel("Starring")
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack {
-                    ForEach(kids) { k in Chip(label: k.name, selected: k.id == kid?.id) { kidId = k.id } }
+                HStack(spacing: Space.l) {
+                    ForEach(kids) { k in
+                        let isOn = k.id == kid?.id
+                        Button {
+                            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { kidId = k.id }
+                        } label: {
+                            VStack(spacing: Space.s) {
+                                Monogram(name: k.name, size: 56, selected: isOn)
+                                Text(k.name)
+                                    .font(Typeface.ui(.footnote, weight: isOn ? .semibold : .medium))
+                                    .foregroundStyle(isOn ? Palette.moon : Palette.haze)
+                                    .lineLimit(1)
+                            }
+                            .frame(minWidth: 64)
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityLabel(k.name)
+                        .accessibilityAddTraits(isOn ? .isSelected : [])
+                    }
                 }
+                .padding(.vertical, 2)
             }
         }
     }
 
     private var themeGrid: some View {
-        section("About") {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
-                ForEach(Theme.allCases) { t in
-                    Button { theme = t } label: {
-                        VStack(spacing: 8) {
-                            Image(systemName: t.symbol).font(.title2)
-                            Text(t.label).font(Typeface.ui(.footnote, weight: .medium))
+        VStack(alignment: .leading, spacing: Space.m) {
+            SectionLabel("Set In")
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHGrid(rows: [GridItem(.fixed(92), spacing: Space.m), GridItem(.fixed(92))], spacing: Space.m) {
+                    ForEach(Theme.allCases) { t in
+                        ThemeTile(theme: t, selected: theme == t) {
+                            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { theme = t }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 78)
-                        .foregroundStyle(theme == t ? Palette.night : Palette.moon)
-                        .background(theme == t ? Palette.lamp : Palette.dusk, in: RoundedRectangle(cornerRadius: 14))
+                        .frame(width: 104)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(theme == t ? .isSelected : [])
                 }
+                .padding(.horizontal, Space.screen)
+                .padding(.vertical, Space.s)
             }
+            .padding(.horizontal, -Space.screen)
+            .padding(.vertical, -Space.s)
         }
     }
 
-    private var writeButton: some View {
-        VStack(spacing: 8) {
+    private var writeBar: some View {
+        VStack(spacing: Space.s) {
+            if let error {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                    Text(error).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(Typeface.ui(.footnote, weight: .medium))
+                .foregroundStyle(Palette.ember)
+                .padding(Space.m)
+                .card(radius: Radius.small, fill: Palette.night, thread: Palette.ember.opacity(0.4))
+                .transition(.opacity)
+            }
             Button {
                 Task { await write() }
             } label: {
-                if writing {
-                    HStack(spacing: 10) { ProgressView().tint(Palette.night); Text("Writing…") }
-                } else {
-                    Text("Write Tonight's Story")
-                }
+                Label("Write Tonight's Story", systemImage: "sparkles")
             }
             .buttonStyle(LampButtonStyle())
-            .disabled(writing || kid == nil || me?.remaining == 0)
+            .disabled(writing || kid == nil || outOfStories)
 
             if let me {
-                Text(me.remaining == 0 ? "That's tonight's stories. More tomorrow." : "\(me.remaining) left today")
-                    .font(Typeface.ui(.caption))
+                Text(outOfStories ? "That's Tonight's Stories. More Tomorrow." : "\(me.remaining) of \(me.dailyLimit) Left Today")
+                    .font(Typeface.ui(.caption, weight: .medium))
                     .foregroundStyle(Palette.haze)
+                    .monospacedDigit()
             }
         }
-    }
-
-    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title.uppercased())
-                .font(Typeface.ui(.caption, weight: .semibold))
-                .tracking(1.2)
-                .foregroundStyle(Palette.haze)
-            content()
-        }
+        .padding(.horizontal, Space.screen)
+        .padding(.top, Space.xl)
+        .padding(.bottom, Space.s)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+        .background(
+            LinearGradient(colors: [Palette.abyss.opacity(0), Palette.abyss.opacity(0.92), Palette.abyss],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        )
     }
 
     private func write() async {
         guard let kid else { return }
+        withAnimation { error = nil }
         writing = true
-        error = nil
         defer { writing = false }
         let request = StoryRequest(
             ageYears: kid.ageYears,
@@ -143,8 +192,88 @@ struct TonightView: View {
             opened = OpenedStory(story: story, kid: kid)
             me = try? await APIClient.shared.me()
         } catch {
-            self.error = error.localizedDescription
+            withAnimation { self.error = error.localizedDescription }
             if (error as? APIError)?.isDailyLimit == true { me = try? await APIClient.shared.me() }
+        }
+    }
+}
+
+private struct ThemeTile: View {
+    let theme: Theme
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: Space.s) {
+                Image(systemName: theme.symbol)
+                    .font(.system(size: 26, weight: .regular))
+                    .symbolEffect(.bounce, value: selected)
+                    .frame(height: 32)
+                Text(theme.label).font(Typeface.ui(.footnote, weight: selected ? .semibold : .medium))
+            }
+            .frame(maxWidth: .infinity, minHeight: 92)
+            .foregroundStyle(selected ? Palette.night : Palette.moon)
+            .card(radius: 18,
+                  fill: selected ? Palette.lamp : Palette.dusk.opacity(0.7),
+                  thread: selected ? Palette.night.opacity(0.3) : Palette.thread)
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(theme.label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Full-screen wait while the server writes and checks the story.
+private struct WritingOverlay: View {
+    let heroName: String
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var step = 0
+    @State private var spin = false
+
+    private static let steps = ["Picking a Place", "Stitching the Plot", "Checking It's Sleepy", "Tucking in the Ending"]
+    private static let stepSeconds = 5.0
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+            Palette.abyss.opacity(0.7).ignoresSafeArea()
+            VStack(spacing: Space.xl) {
+                ZStack {
+                    MoonMark(size: 96)
+                    Circle()
+                        .trim(from: 0, to: 0.7)
+                        .stroke(Palette.lamp.opacity(0.7), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [5, 5]))
+                        .frame(width: 150, height: 150)
+                        .rotationEffect(.degrees(spin ? 360 : 0))
+                }
+                .frame(height: 200)
+
+                VStack(spacing: Space.s) {
+                    Text(heroName.isEmpty ? "Writing" : "Writing for \(heroName)")
+                        .font(Typeface.title(28))
+                        .foregroundStyle(Palette.moon)
+                    Text(Self.steps[step])
+                        .font(Typeface.ui(.callout, weight: .medium))
+                        .foregroundStyle(Palette.haze)
+                        .contentTransition(.opacity)
+                        .id(step)
+                        .transition(.opacity)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.updatesFrequently)
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.linear(duration: 8).repeatForever(autoreverses: false)) { spin = true }
+        }
+        .task {
+            while !Task.isCancelled && step < Self.steps.count - 1 {
+                try? await Task.sleep(for: .seconds(Self.stepSeconds))
+                withAnimation(.easeInOut(duration: 0.4)) { step += 1 }
+            }
         }
     }
 }

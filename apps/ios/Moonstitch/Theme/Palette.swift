@@ -1,68 +1,97 @@
 import SwiftUI
+import UIKit
 
 /// Moonstitch's colors: a dark bedroom lit by one warm lamp.
 enum Palette {
     static let night = Color("Night")   // background
+    static let abyss = Color("Abyss")   // bottom of the sky gradient
     static let dusk = Color("Dusk")     // cards, fields
     static let lamp = Color("Lamp")     // accent, primary actions
     static let moon = Color("Moon")     // primary text
     static let haze = Color("Haze")     // secondary text
     static let ember = Color("Ember")   // destructive, warnings
 
-    static let glow = RadialGradient(
-        colors: [lamp.opacity(0.22), night.opacity(0)],
-        center: .topTrailing,
-        startRadius: 10,
-        endRadius: 420
-    )
+    /// Dashed "thread" used for the stitched borders.
+    static let thread = moon.opacity(0.22)
+    /// Shadow ink: the night hue, never pure black.
+    static let ink = abyss.opacity(0.9)
+}
+
+enum Space {
+    static let xs: CGFloat = 4
+    static let s: CGFloat = 8
+    static let m: CGFloat = 12
+    static let l: CGFloat = 16
+    static let xl: CGFloat = 24
+    static let xxl: CGFloat = 32
+    static let screen: CGFloat = 20
+}
+
+enum Radius {
+    static let small: CGFloat = 12
+    static let card: CGFloat = 20
+    static let art: CGFloat = 28
 }
 
 enum Typeface {
-    /// Story text: a serif that reads like a picture book.
+    private static let uiFaces: [Font.Weight: String] = [
+        .regular: "AvenirNext-Regular",
+        .medium: "AvenirNext-Medium",
+        .semibold: "AvenirNext-DemiBold",
+        .bold: "AvenirNext-Bold",
+    ]
+
+    private static let uiSizes: [Font.TextStyle: CGFloat] = [
+        .caption2: 11, .caption: 12, .footnote: 13, .subheadline: 15, .callout: 16,
+        .body: 17, .headline: 17, .title3: 20, .title2: 22, .title: 28, .largeTitle: 34,
+    ]
+
+    /// Story text: New York, the system serif, reads like a picture book.
     static func story(_ size: CGFloat) -> Font { .system(size: size, weight: .regular, design: .serif) }
     static func title(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold, design: .serif) }
+
+    /// Interface text: Avenir Next, scaled with Dynamic Type.
     static func ui(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
-        .system(style, design: .rounded, weight: weight)
+        let name = uiFaces[weight] ?? "AvenirNext-Regular"
+        return .custom(name, size: uiSizes[style] ?? 17, relativeTo: style)
+    }
+
+    static func uiFont(size: CGFloat, weight: Font.Weight) -> UIFont {
+        UIFont(name: uiFaces[weight] ?? "AvenirNext-Regular", size: size) ?? .systemFont(ofSize: size)
+    }
+
+    static func serifUIFont(size: CGFloat) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: .semibold)
+        guard let serif = base.fontDescriptor.withDesign(.serif) else { return base }
+        return UIFont(descriptor: serif, size: size)
     }
 }
 
-struct NightBackground: View {
-    var body: some View {
-        ZStack {
-            Palette.night
-            Palette.glow
-        }
-        .ignoresSafeArea()
-    }
-}
+/// Bars styled once at launch so UIKit chrome matches the night palette.
+enum Chrome {
+    static func configure() {
+        let tab = UITabBarAppearance()
+        tab.configureWithOpaqueBackground()
+        tab.backgroundColor = UIColor(Palette.abyss)
+        tab.shadowColor = UIColor(Palette.thread)
+        let item = UITabBarItemAppearance()
+        let labelFont = Typeface.uiFont(size: 11, weight: .semibold)
+        item.normal.iconColor = UIColor(Palette.haze)
+        item.normal.titleTextAttributes = [.foregroundColor: UIColor(Palette.haze), .font: labelFont]
+        item.selected.iconColor = UIColor(Palette.lamp)
+        item.selected.titleTextAttributes = [.foregroundColor: UIColor(Palette.lamp), .font: labelFont]
+        tab.stackedLayoutAppearance = item
+        tab.inlineLayoutAppearance = item
+        tab.compactInlineLayoutAppearance = item
+        UITabBar.appearance().standardAppearance = tab
+        UITabBar.appearance().scrollEdgeAppearance = tab
 
-struct LampButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Typeface.ui(.headline, weight: .semibold))
-            .foregroundStyle(Palette.night)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Palette.lamp.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 16))
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
-struct Chip: View {
-    let label: String
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(label)
-                .font(Typeface.ui(.subheadline, weight: selected ? .semibold : .regular))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .foregroundStyle(selected ? Palette.night : Palette.moon)
-                .background(selected ? Palette.lamp : Palette.dusk, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        let nav = UINavigationBarAppearance()
+        nav.configureWithTransparentBackground()
+        nav.largeTitleTextAttributes = [.foregroundColor: UIColor(Palette.moon), .font: Typeface.serifUIFont(size: 36)]
+        nav.titleTextAttributes = [.foregroundColor: UIColor(Palette.moon), .font: Typeface.uiFont(size: 17, weight: .semibold)]
+        UINavigationBar.appearance().standardAppearance = nav
+        UINavigationBar.appearance().scrollEdgeAppearance = nav
+        UINavigationBar.appearance().compactAppearance = nav
     }
 }

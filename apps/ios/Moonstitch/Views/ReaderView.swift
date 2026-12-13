@@ -2,13 +2,18 @@ import SwiftUI
 
 struct ReaderView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var narrator = Narrator()
 
     @State private var story: StoryDTO
     @State private var page = 0
     @State private var autoTurn = false
+    @State private var choosingVoice = false
     private let kid: Kid?
     private let personalizer: Personalizer
+
+    private static let pollAttempts = 45
+    private static let pollInterval = Duration.seconds(4)
 
     init(story: StoryDTO, kid: Kid?) {
         _story = State(initialValue: story)
@@ -23,8 +28,14 @@ struct ReaderView: View {
             NightBackground()
             TabView(selection: $page) {
                 ForEach(Array(pages.enumerated()), id: \.offset) { i, p in
-                    PageView(page: p, text: personalizer.apply(p.text), title: i == 0 ? personalizer.apply(story.title) : nil)
-                        .tag(i)
+                    PageView(
+                        page: p,
+                        theme: Theme(rawValue: story.theme),
+                        text: personalizer.apply(p.text),
+                        title: i == 0 ? personalizer.apply(story.title) : nil,
+                        ending: i == pages.count - 1 ? kid?.name : nil
+                    )
+                    .tag(i)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
@@ -47,85 +58,186 @@ struct ReaderView: View {
             autoTurn = false
         }
         .task { await pollForPictures() }
+        .sheet(isPresented: $choosingVoice) { VoicePickerView(narrator: narrator, heroName: kid?.name ?? "") }
     }
 
     private var topBar: some View {
-        HStack {
+        HStack(spacing: Space.l) {
             Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.headline).padding(12).background(.ultraThinMaterial, in: Circle())
+                Image(systemName: "xmark")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Palette.moon)
+                    .frame(width: 44, height: 44)
+                    .background(Palette.dusk.opacity(0.85), in: Circle())
+                    .stitched(Circle(), inset: 3)
             }
+            .buttonStyle(PressableStyle())
             .accessibilityLabel("Close")
-            Spacer()
-            Text("\(page + 1) of \(pages.count)")
-                .font(Typeface.ui(.footnote, weight: .medium))
-                .foregroundStyle(Palette.haze)
+
+            PageProgress(current: page, total: pages.count)
+
+            Button { narrator.stop(); choosingVoice = true } label: {
+                Image(systemName: "waveform")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Palette.moon)
+                    .frame(width: 44, height: 44)
+                    .background(Palette.dusk.opacity(0.85), in: Circle())
+                    .stitched(Circle(), inset: 3)
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Voice")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
+        .padding(.horizontal, Space.screen)
+        .padding(.top, Space.s)
     }
 
     private var controls: some View {
-        HStack(spacing: 28) {
-            Button { page = max(0, page - 1) } label: { Image(systemName: "chevron.left") }
-                .disabled(page == 0)
-                .accessibilityLabel("Previous Page")
+        HStack(spacing: Space.xxl) {
+            turnButton("chevron.left", label: "Previous Page", disabled: page == 0) { page = max(0, page - 1) }
+
             Button {
                 if narrator.isPlaying { narrator.stop() } else { narrator.play(personalizer.apply(pages[page].text)) }
             } label: {
                 Image(systemName: narrator.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.title2)
+                    .font(.system(size: 26, weight: .semibold))
+                    .contentTransition(.symbolEffect(.replace))
                     .foregroundStyle(Palette.night)
-                    .frame(width: 64, height: 64)
+                    .frame(width: 72, height: 72)
                     .background(Palette.lamp, in: Circle())
+                    .stitched(Circle(), color: Palette.night.opacity(0.3), inset: 5)
+                    .background { ListeningRing(active: narrator.isPlaying && !reduceMotion) }
+                    .shadow(color: Palette.lamp.opacity(0.4), radius: 20, y: 6)
             }
+            .buttonStyle(PressableStyle())
             .accessibilityLabel(narrator.isPlaying ? "Pause Reading" : "Read Aloud")
-            Button { page = min(pages.count - 1, page + 1) } label: { Image(systemName: "chevron.right") }
-                .disabled(page >= pages.count - 1)
-                .accessibilityLabel("Next Page")
+
+            turnButton("chevron.right", label: "Next Page", disabled: page >= pages.count - 1) {
+                page = min(pages.count - 1, page + 1)
+            }
         }
-        .font(.title3.weight(.semibold))
-        .foregroundStyle(Palette.moon)
-        .padding(.vertical, 12)
+        .padding(.top, Space.l)
+        .padding(.bottom, Space.s)
         .frame(maxWidth: .infinity)
+        .background(
+            LinearGradient(colors: [Palette.abyss.opacity(0), Palette.abyss], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
+        )
+    }
+
+    private func turnButton(_ symbol: String, label: String, disabled: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { action() }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Palette.moon)
+                .frame(width: 52, height: 52)
+                .background(Palette.dusk.opacity(0.7), in: Circle())
+                .stitched(Circle(), inset: 3)
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(disabled)
+        .opacity(disabled ? 0.35 : 1)
+        .accessibilityLabel(label)
     }
 
     private func advance() {
         guard page < pages.count - 1 else { return } // story's over: stay on the last page
         autoTurn = true
-        withAnimation(.easeInOut(duration: 0.6)) { page += 1 }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { page += 1 }
     }
 
     /// Pictures are drawn after the text. Refresh until none are pending (gives up after ~3 minutes).
     private func pollForPictures() async {
-        for _ in 0..<45 {
+        for _ in 0..<Self.pollAttempts {
             guard story.pages.contains(where: \.isWaitingForImage) else { return }
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: Self.pollInterval)
             if Task.isCancelled { return }
             if let fresh = try? await APIClient.shared.story(id: story.id) { story = fresh }
         }
     }
 }
 
+/// One stitched segment per page; the read ones are lamp-lit.
+private struct PageProgress: View {
+    let current: Int
+    let total: Int
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<total, id: \.self) { i in
+                Capsule()
+                    .fill(i <= current ? Palette.lamp : Palette.moon.opacity(0.18))
+                    .frame(height: 4)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: current)
+        .accessibilityElement()
+        .accessibilityLabel("Page")
+        .accessibilityValue("\(current + 1) of \(total)")
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// A soft ring that breathes around the play button while the story is read aloud.
+private struct ListeningRing: View {
+    let active: Bool
+    @State private var expanded = false
+
+    var body: some View {
+        Circle()
+            .stroke(Palette.lamp.opacity(expanded ? 0 : 0.5), lineWidth: 2)
+            .scaleEffect(expanded ? 1.45 : 1)
+            .opacity(active ? 1 : 0)
+            .onChange(of: active, initial: true) { _, isActive in
+                expanded = false
+                guard isActive else { return }
+                withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { expanded = true }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 private struct PageView: View {
     let page: StoryPageDTO
+    let theme: Theme?
     let text: String
     let title: String?
+    let ending: String?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Picture(page: page)
+            VStack(alignment: .leading, spacing: Space.xl) {
+                Picture(page: page, theme: theme)
                 if let title {
-                    Text(title).font(Typeface.title(30)).foregroundStyle(Palette.lamp)
+                    Text(title)
+                        .font(Typeface.title(32))
+                        .foregroundStyle(Palette.lamp)
+                        .lineSpacing(2)
+                        .multilineTextAlignment(.leading)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 Text(text)
-                    .font(Typeface.story(22))
-                    .lineSpacing(9)
+                    .font(Typeface.story(21))
+                    .lineSpacing(10)
                     .foregroundStyle(Palette.moon)
+                if let ending {
+                    VStack(spacing: Space.m) {
+                        StitchDivider().frame(width: 120)
+                        Text("The End").font(Typeface.title(22)).italic().foregroundStyle(Palette.lamp)
+                        Text("Sweet Dreams, \(ending)")
+                            .font(Typeface.ui(.subheadline, weight: .medium))
+                            .foregroundStyle(Palette.haze)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, Space.l)
+                }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 64)
-            .padding(.bottom, 24)
+            .frame(maxWidth: 600, alignment: .leading)
+            .padding(.horizontal, Space.xl)
+            .padding(.top, 72)
+            .padding(.bottom, Space.xl)
+            .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
     }
@@ -133,26 +245,55 @@ private struct PageView: View {
 
 private struct Picture: View {
     let page: StoryPageDTO
+    let theme: Theme?
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.art, style: .continuous) }
 
     var body: some View {
+        Color.clear
+            .aspectRatio(page.imageStatus == "READY" ? 1 : 1.6, contentMode: .fit)
+            .overlay { art }
+            .clipShape(shape)
+            .stitched(shape, color: Palette.moon.opacity(0.3), inset: 7)
+            .shadow(color: Palette.ink.opacity(0.6), radius: 24, y: 12)
+    }
+
+    @ViewBuilder private var art: some View {
         switch page.imageStatus {
         case "READY":
             if let url = page.imageUrl {
-                RemoteImage(path: url).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 22))
+                RemoteImage(path: url)
+            } else {
+                vignette
             }
         case "PENDING":
-            RoundedRectangle(cornerRadius: 22)
-                .fill(Palette.dusk)
-                .aspectRatio(1, contentMode: .fit)
-                .overlay {
-                    VStack(spacing: 10) {
-                        ProgressView()
-                        Text("Painting the picture…").font(Typeface.ui(.footnote)).foregroundStyle(Palette.haze)
-                    }
+            ZStack {
+                vignette
+                VStack(spacing: Space.s) {
+                    ProgressView().tint(Palette.lamp)
+                    Text("Painting the Picture").font(Typeface.ui(.footnote, weight: .medium)).foregroundStyle(Palette.haze)
                 }
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.m)
+                .background(Palette.abyss.opacity(0.75), in: Capsule())
+            }
         default:
-            EmptyView()
+            vignette
         }
+    }
+
+    /// Stand-in art when a page has no picture: the theme's symbol under a lamp.
+    private var vignette: some View {
+        ZStack {
+            LinearGradient(colors: [Palette.dusk, Palette.night], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [Palette.lamp.opacity(0.28), .clear], center: .center, startRadius: 4, endRadius: 160)
+            Starfield()
+            Image(systemName: theme?.symbol ?? "moon.stars")
+                .font(.system(size: 64, weight: .light))
+                .foregroundStyle(Palette.moon)
+                .shadow(color: Palette.lamp.opacity(0.6), radius: 18)
+        }
+        .accessibilityHidden(true)
     }
 }
 

@@ -21,27 +21,45 @@ struct RootView: View {
 }
 
 struct WelcomeView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var addingKid = false
+    @State private var shown = false
 
     var body: some View {
         ZStack {
             NightBackground()
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 0) {
                 Spacer()
-                Image(systemName: "moon.stars.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(Palette.lamp)
-                Text("Moonstitch")
-                    .font(Typeface.title(44))
-                    .foregroundStyle(Palette.moon)
-                Text("A new story every night, starring your kid. Their name stays on this phone.")
-                    .font(Typeface.ui(.title3))
-                    .foregroundStyle(Palette.haze)
+                MoonMark(size: 132)
+                    .frame(maxWidth: .infinity)
+                    .scaleEffect(shown || reduceMotion ? 1 : 0.92)
+                    .opacity(shown ? 1 : 0)
                 Spacer()
+                VStack(alignment: .leading, spacing: Space.m) {
+                    Text("Moonstitch")
+                        .font(Typeface.title(48))
+                        .foregroundStyle(Palette.moon)
+                    Text("A new story every night, starring your kid.")
+                        .font(Typeface.story(22))
+                        .foregroundStyle(Palette.moon.opacity(0.82))
+                        .lineSpacing(4)
+                    Label("Their Name Stays on This Phone", systemImage: "lock.fill")
+                        .font(Typeface.ui(.footnote, weight: .medium))
+                        .foregroundStyle(Palette.haze)
+                        .padding(.top, Space.xs)
+                }
+                .opacity(shown ? 1 : 0)
+                .padding(.bottom, Space.xxl)
+
                 Button("Add Your Kid") { addingKid = true }
                     .buttonStyle(LampButtonStyle())
             }
-            .padding(28)
+            .padding(.horizontal, 28)
+            .padding(.bottom, Space.l)
+            .frame(maxWidth: 560)
+        }
+        .onAppear {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.9)) { shown = true }
         }
         .sheet(isPresented: $addingKid) { KidEditorView(kid: nil) }
     }

@@ -29,7 +29,7 @@ xcodebuild -project apps/ios/Moonstitch.xcodeproj -scheme Moonstitch \
 - `apps/api/src/auth.ts`: device tokens (`ms_` + 32 random bytes, only the SHA-256 is stored).
 - `packages/types`: zod request schema and the `{{HERO}}` / `{{SIDEKICK}}` tokens. Shared by API and tests.
 - `packages/db`: Prisma 7 schema, migrations, `createPrisma()` with the pg driver adapter.
-- `apps/ios/Moonstitch`: SwiftUI app. `API/APIClient.swift` (actor, Keychain token), `Story/Personalizer.swift` (fills names), `Story/Narrator.swift` (AVSpeechSynthesizer), `Views/`.
+- `apps/ios/Moonstitch`: SwiftUI app. `API/APIClient.swift` (actor, Keychain token), `Story/Personalizer.swift` (fills names), `Story/Narrator.swift` (AVSpeechSynthesizer, voice ranking, SSML pacing), `Story/MoonPhase.swift`, `Theme/` (palette, type, stitched components), `Views/`.
 
 ## Rules
 
@@ -68,6 +68,5 @@ Not verified yet. Do these first, in order:
 
 1. StoreKit 2 subscription for Plus. Verify the signed transaction on the server (App Store Server API) and set `Device.plan`. Never trust a plan sent by the client.
 2. App Attest on `POST /v1/devices` so tokens can't be minted in bulk.
-3. App icon and launch art in the app palette (indigo night, amber lamp, cream moon).
 4. Railway deploy (README > Deploy), then put the real domain in `apps/ios/Moonstitch/Config/Release.xcconfig`.
 5. Move images from Postgres `bytea` to a Railway bucket before real traffic.
