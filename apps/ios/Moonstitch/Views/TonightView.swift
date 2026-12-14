@@ -48,6 +48,7 @@ struct TonightView: View {
             }
             .safeAreaInset(edge: .bottom) { writeBar }
             .toolbar(.hidden, for: .navigationBar)
+            .toolbar(writing ? .hidden : .visible, for: .tabBar)
             .task { await account.refresh() }
             .sheet(isPresented: $showingPlus) { PlusView() }
             .fullScreenCover(item: $opened) { open in
@@ -208,7 +209,10 @@ struct TonightView: View {
         do {
             let story = try await APIClient.shared.createStory(request)
             context.insert(SavedStory(storyId: story.id, kidId: kid.id))
-            opened = OpenedStory(story: story, kid: kid)
+            // The reader replaces the writing screen in place instead of sliding up over it.
+            var inPlace = Transaction()
+            inPlace.disablesAnimations = true
+            withTransaction(inPlace) { opened = OpenedStory(story: story, kid: kid) }
             await account.refresh()
         } catch {
             withAnimation { self.error = error.localizedDescription }
@@ -257,8 +261,8 @@ private struct WritingOverlay: View {
 
     var body: some View {
         ZStack {
-            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
-            Palette.abyss.opacity(0.7).ignoresSafeArea()
+            // Same sky as the reader, so the finished story fades in without a change of backdrop.
+            NightBackground()
             VStack(spacing: Space.xl) {
                 ZStack {
                     MoonMark(size: 96)

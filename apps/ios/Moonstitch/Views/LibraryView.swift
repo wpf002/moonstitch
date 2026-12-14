@@ -205,7 +205,10 @@ private struct Cover: View {
 
     var body: some View {
         if let cover = story.coverUrl {
-            RemoteImage(path: cover)
+            ZStack {
+                Palette.dusk
+                RemoteImage(path: cover)
+            }
         } else {
             ZStack {
                 LinearGradient(colors: [Palette.dusk, Palette.night], startPoint: .top, endPoint: .bottom)

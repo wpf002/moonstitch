@@ -57,7 +57,7 @@ actor KokoroEngine {
         case synthesisFailed
     }
 
-    private static let threadCount: Int32 = 2
+    private static let threadCount: Int32 = 4
     /// Kokoro's own gap between clauses inside one sentence; the reader adds its own pause between sentences.
     private static let silenceScale: Float = 0.2
     private var tts: OpaquePointer?
@@ -125,7 +125,30 @@ actor KokoroEngine {
 final class ClipPlayer {
     private let engine = AVAudioEngine()
     private let node = AVAudioPlayerNode()
+    private let warmth = ClipPlayer.makeWarmth()
     private var format: AVAudioFormat?
+
+    /// The int8 model adds hiss above ~7 kHz that reads as grain; a shelf and a gentle low-pass take it out.
+    private static let shelfHz: Float = 7000
+    private static let shelfCutDB: Float = -6
+    private static let lowPassHz: Float = 10000
+    /// Kokoro peaks near half scale, so it plays quieter than other audio without a lift.
+    private static let gainDB: Float = 3
+
+    private static func makeWarmth() -> AVAudioUnitEQ {
+        let eq = AVAudioUnitEQ(numberOfBands: 2)
+        eq.globalGain = gainDB
+        let shelf = eq.bands[0]
+        shelf.filterType = .highShelf
+        shelf.frequency = shelfHz
+        shelf.gain = shelfCutDB
+        shelf.bypass = false
+        let lowPass = eq.bands[1]
+        lowPass.filterType = .lowPass
+        lowPass.frequency = lowPassHz
+        lowPass.bypass = false
+        return eq
+    }
 
     func schedule(_ clip: KokoroEngine.Clip, onPlayed: @escaping @Sendable () -> Void) throws {
         let format = try connect(sampleRate: clip.sampleRate)
@@ -149,8 +172,12 @@ final class ClipPlayer {
         guard let newFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
             throw KokoroEngine.Failure.synthesisFailed
         }
-        if format == nil { engine.attach(node) }
-        engine.connect(node, to: engine.mainMixerNode, format: newFormat)
+        if format == nil {
+            engine.attach(node)
+            engine.attach(warmth)
+        }
+        engine.connect(node, to: warmth, format: newFormat)
+        engine.connect(warmth, to: engine.mainMixerNode, format: newFormat)
         format = newFormat
         return newFormat
     }

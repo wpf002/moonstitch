@@ -17,12 +17,14 @@ struct ReaderView: View {
     @State private var lightsOff = false
     @State private var nowPlaying = NowPlaying()
     @State private var reportError: String?
+    @State private var revealed = false
     private let kid: Kid?
     private let personalizer: Personalizer
 
     private static let log = Logger(subsystem: "com.fotiventures.moonstitch", category: "reader")
     private static let pollAttempts = 45
     private static let pollInterval = Duration.seconds(4)
+    private static let revealSeconds = 0.6
 
     init(story: StoryDTO, kid: Kid?) {
         _story = State(initialValue: story)
@@ -48,10 +50,11 @@ struct ReaderView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            .opacity(revealed ? 1 : 0)
 
             topBar
         }
-        .safeAreaInset(edge: .bottom) { controls }
+        .safeAreaInset(edge: .bottom) { controls.opacity(revealed ? 1 : 0) }
         .overlay {
             if lightsOff {
                 LightsOffView(isPlaying: narrator.isPlaying) { withAnimation(.easeOut(duration: 0.3)) { lightsOff = false } }
@@ -63,7 +66,9 @@ struct ReaderView: View {
             UIApplication.shared.isIdleTimerDisabled = true
             narrator.onPageFinished = advance
             page = resumePage()
+            cueNextPage()
             nowPlaying.attach(play: playCurrentPage, pause: narrator.stop, toggle: togglePlayback)
+            withAnimation(reduceMotion ? nil : .easeOut(duration: Self.revealSeconds)) { revealed = true }
         }
         .onDisappear {
             narrator.stop()
@@ -86,6 +91,7 @@ struct ReaderView: View {
             // Keep reading when the listener swipes; follow along when narration turns the page.
             if autoTurn || narrator.isPlaying { narrator.play(personalizer.apply(pages[newPage].text)) }
             autoTurn = false
+            cueNextPage()
         }
         .task {
             await keepOffline()
@@ -109,6 +115,14 @@ struct ReaderView: View {
 
     private func playCurrentPage() {
         narrator.play(personalizer.apply(pages[page].text))
+        cueNextPage()
+    }
+
+    /// While reading, the next page's opening is prepared; while paused, this page's is.
+    private func cueNextPage() {
+        let target = narrator.isPlaying ? page + 1 : page
+        guard pages.indices.contains(target) else { return }
+        narrator.cue(personalizer.apply(pages[target].text))
     }
 
     private func togglePlayback() {
@@ -376,34 +390,19 @@ private struct Picture: View {
     }
 
     @ViewBuilder private var art: some View {
-        switch page.imageStatus {
-        case "READY":
-            if let url = page.imageUrl {
+        ZStack {
+            vignette(waiting: page.isWaitingForImage)
+            if page.imageStatus == "READY", let url = page.imageUrl {
                 RemoteImage(path: url)
-            } else {
-                vignette
             }
-        case "PENDING":
-            ZStack {
-                vignette
-                VStack(spacing: Space.s) {
-                    ProgressView().tint(Palette.lamp)
-                    Text("Painting the Picture").font(Typeface.ui(.footnote, weight: .medium)).foregroundStyle(Palette.haze)
-                }
-                .padding(.horizontal, Space.l)
-                .padding(.vertical, Space.m)
-                .background(Palette.abyss.opacity(0.75), in: Capsule())
-            }
-        default:
-            vignette
         }
     }
 
-    /// Stand-in art when a page has no picture: the theme's symbol under a lamp.
-    private var vignette: some View {
+    /// Stand-in art when a page has no picture yet: the theme's symbol under a lamp that glows softly while one is drawn.
+    private func vignette(waiting: Bool) -> some View {
         ZStack {
             LinearGradient(colors: [Palette.dusk, Palette.night], startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [Palette.lamp.opacity(0.28), .clear], center: .center, startRadius: 4, endRadius: 160)
+            LampGlow(breathing: waiting)
             Starfield()
             Image(systemName: theme?.symbol ?? "moon.stars")
                 .font(.system(size: 64, weight: .light))
@@ -414,20 +413,44 @@ private struct Picture: View {
     }
 }
 
+/// The lamp light behind a page's stand-in art. It breathes slowly while the picture is on its way.
+private struct LampGlow: View {
+    let breathing: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var bright = false
+
+    private static let breathSeconds = 2.4
+
+    var body: some View {
+        RadialGradient(colors: [Palette.lamp.opacity(0.34), .clear], center: .center, startRadius: 4, endRadius: 170)
+            .opacity(bright ? 1 : 0.55)
+            .onChange(of: breathing && !reduceMotion, initial: true) { _, animate in
+                guard animate else {
+                    withAnimation(.easeOut(duration: 0.6)) { bright = true }
+                    return
+                }
+                bright = false
+                withAnimation(.easeInOut(duration: Self.breathSeconds).repeatForever(autoreverses: true)) { bright = true }
+            }
+    }
+}
+
+/// Fades a downloaded picture in over whatever sits behind it.
 struct RemoteImage: View {
     let path: String
     @State private var image: UIImage?
 
+    private static let fadeSeconds = 0.6
+
     var body: some View {
         ZStack {
-            Palette.dusk
             if let image {
                 Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
             }
         }
         .task(id: path) {
             guard let data = try? await APIClient.shared.image(path: path), let ui = UIImage(data: data) else { return }
-            withAnimation(.easeIn(duration: 0.3)) { image = ui }
+            withAnimation(.easeInOut(duration: Self.fadeSeconds)) { image = ui }
         }
     }
 }

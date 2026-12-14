@@ -110,6 +110,14 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     /// Bumped on every play and stop so callbacks from an older reading are ignored.
     private var playbackID = 0
     private var neuralTask: Task<Void, Never>?
+    /// The opening sentence of the page likely to be read next, already synthesized so play starts at once.
+    private var cued: CuedSentence?
+
+    private struct CuedSentence {
+        let sentence: String
+        let speaker: Int32
+        let clip: Task<KokoroEngine.Clip, Error>
+    }
 
     override init() {
         super.init()
@@ -153,6 +161,28 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         speak(text)
     }
 
+    /// Synthesizes the first sentence of a page in the background. Only the most recent cue is kept.
+    func cue(_ text: String) {
+        guard let speaker = neuralSpeaker, let first = NarrationScript.sentences(in: text).first else { return }
+        if let cued, cued.sentence == first, cued.speaker == speaker { return }
+        cued?.clip.cancel()
+        cued = CuedSentence(sentence: first, speaker: speaker, clip: Task { try await Self.synthesize(first, speaker: speaker) })
+    }
+
+    private var neuralSpeaker: Int32? { selected.flatMap { KokoroCatalog.speakerID(fromVoiceID: $0.id) } }
+
+    nonisolated private static func synthesize(_ sentence: String, speaker: Int32) async throws -> KokoroEngine.Clip {
+        try await KokoroEngine.shared.synthesize(
+            sentence, speaker: speaker, speed: neuralSpeed, trailingSilence: NarrationScript.sentencePauseSeconds)
+    }
+
+    /// Takes the cued clip when it matches, so the first sentence isn't synthesized twice.
+    private func takeCued(_ sentence: String, speaker: Int32) -> Task<KokoroEngine.Clip, Error>? {
+        guard let cued, cued.sentence == sentence, cued.speaker == speaker else { return nil }
+        self.cued = nil
+        return cued.clip
+    }
+
     func stop() {
         playbackID += 1
         isPlaying = false
@@ -166,7 +196,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         stop()
         activateAudio()
         isPlaying = true
-        if let speaker = selected.flatMap({ KokoroCatalog.speakerID(fromVoiceID: $0.id) }) {
+        if let speaker = neuralSpeaker {
             speakNeural(text, speaker: speaker, playback: playbackID)
         } else {
             speakSystem(text, voice: selected)
@@ -185,12 +215,15 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private func speakNeural(_ text: String, speaker: Int32, playback: Int) {
         let sentences = NarrationScript.sentences(in: text)
         guard !sentences.isEmpty else { return finish(playback) }
+        let opening = takeCued(sentences[0], speaker: speaker)
         neuralTask = Task { [weak self] in
             do {
                 for (index, sentence) in sentences.enumerated() {
-                    let clip = try await KokoroEngine.shared.synthesize(
-                        sentence, speaker: speaker, speed: Self.neuralSpeed,
-                        trailingSilence: NarrationScript.sentencePauseSeconds)
+                    let clip = if index == 0, let opening {
+                        try await opening.value
+                    } else {
+                        try await Self.synthesize(sentence, speaker: speaker)
+                    }
                     guard let self, self.playbackID == playback else { return }
                     let isLast = index == sentences.count - 1
                     try self.player.schedule(clip) { [weak self] in
