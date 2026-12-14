@@ -24,6 +24,8 @@ targets:
         excludes:
           - "Config/*.xcconfig"
           - "App/Moonstitch-Bridging-Header.h"
+      - path: ../../docs/privacy-policy.md
+        buildPhase: resources
       # Fetched by scripts/fetch-voice-model.sh; too large for git.
       - path: Vendor/kokoro-int8-en-v0_19
         type: folder

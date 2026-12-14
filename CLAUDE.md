@@ -31,7 +31,7 @@ xcodebuild -project apps/ios/Moonstitch.xcodeproj -scheme Moonstitch \
 - `apps/api/src/auth.ts`: device tokens (`ms_` + 32 random bytes, only the SHA-256 is stored).
 - `packages/types`: zod request schema and the `{{HERO}}` / `{{SIDEKICK}}` tokens. Shared by API and tests.
 - `packages/db`: Prisma 7 schema, migrations, `createPrisma()` with the pg driver adapter.
-- `apps/ios/Moonstitch`: SwiftUI app. `API/APIClient.swift` (actor, Keychain token), `Story/Personalizer.swift` (fills names), `Story/Narrator.swift` (voice ranking, SSML pacing, sentence split, playback), `Story/NeuralVoice.swift` (Kokoro speakers, sherpa-onnx C API, AVAudioEngine clip player), `Story/MoonPhase.swift`, `Store/PlusStore.swift` (StoreKit 2; `apps/ios/Moonstitch.storekit` drives the simulator and tests), `Theme/` (palette, type, stitched components), `Views/`.
+- `apps/ios/Moonstitch`: SwiftUI app. `API/APIClient.swift` (actor, Keychain token), `Story/Personalizer.swift` (fills names), `Story/Narrator.swift` (voice ranking, SSML pacing, sentence split, playback), `Story/NeuralVoice.swift` (Kokoro speakers, sherpa-onnx C API, AVAudioEngine clip player), `Story/MoonPhase.swift`, `Store/PlusStore.swift` (StoreKit 2; `apps/ios/Moonstitch.storekit` drives the simulator and tests), `Theme/` (palette, type, stitched components), `Views/` (`ParentalGate.swift` guards purchases and outside links; `PrivacyView` shows the bundled `docs/privacy-policy.md`). `Resources/PrivacyInfo.xcprivacy` must match `docs/app-privacy.md`.
 
 ## Rules
 

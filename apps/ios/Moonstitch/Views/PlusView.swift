@@ -7,11 +7,16 @@ struct PlusView: View {
     @Environment(Account.self) private var account
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openURL) private var openURL
 
     @State private var selectedID = PlusStore.yearlyID
     @State private var working = false
     @State private var error: String?
     @State private var notice: String?
+    @State private var gated: GatedAction?
+    @State private var showingPrivacy = false
+
+    private static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 
     private static let perks: [(symbol: String, label: String)] = [
         ("moon.stars.fill", "20 Stories a Night"),
@@ -49,6 +54,8 @@ struct PlusView: View {
                 }
             }
             .task { await load() }
+            .parentalGate($gated)
+            .sheet(isPresented: $showingPrivacy) { PrivacyView() }
             .onChange(of: account.isPlus) { _, isPlus in
                 if isPlus { dismiss() }
             }
@@ -109,7 +116,7 @@ struct PlusView: View {
                     .transition(.opacity)
             }
             Button {
-                Task { await buy() }
+                gated = GatedAction { Task { await buy() } }
             } label: {
                 if working {
                     ProgressView().tint(Palette.night)
@@ -126,9 +133,14 @@ struct PlusView: View {
                     .foregroundStyle(Palette.haze)
                     .multilineTextAlignment(.center)
             }
-            Button("Restore") { Task { await restore() } }
-                .disabled(working)
-                .font(Typeface.ui(.footnote, weight: .semibold))
+            HStack(spacing: Space.xl) {
+                Button("Restore") { gated = GatedAction { Task { await restore() } } }
+                    .disabled(working)
+                Button("Terms") { gated = GatedAction { openURL(Self.termsURL) } }
+                Button("Privacy") { showingPrivacy = true }
+            }
+            .font(Typeface.ui(.footnote, weight: .semibold))
+            .frame(minHeight: 44)
             .frame(minHeight: 44)
         }
         .padding(.horizontal, Space.screen)

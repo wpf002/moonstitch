@@ -6,6 +6,7 @@ struct KidsView: View {
     @State private var editing: Kid?
     @State private var adding = false
     @State private var showingPlus = false
+    @State private var showingPrivacy = false
     @Environment(Account.self) private var account
 
     private var canAdd: Bool { account.canAddKid(currentCount: kids.count) }
@@ -29,10 +30,16 @@ struct KidsView: View {
                                 .padding(.top, Space.s)
                         }
                     }
-                    Label("Names Stay on This Phone", systemImage: "lock.fill")
-                        .font(Typeface.ui(.footnote, weight: .medium))
-                        .foregroundStyle(Palette.haze)
-                        .padding(.top, Space.l)
+                    Button { showingPrivacy = true } label: {
+                        Label("Names Stay on This Phone", systemImage: "lock.fill")
+                            .font(Typeface.ui(.footnote, weight: .medium))
+                            .foregroundStyle(Palette.haze)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityHint("Opens the privacy policy")
+                    .padding(.top, Space.s)
                 }
                 .padding(.horizontal, Space.screen)
                 .padding(.vertical, Space.s)
@@ -56,6 +63,7 @@ struct KidsView: View {
             .sheet(item: $editing) { KidEditorView(kid: $0) }
             .sheet(isPresented: $adding) { KidEditorView(kid: nil) }
             .sheet(isPresented: $showingPlus) { PlusView() }
+            .sheet(isPresented: $showingPrivacy) { PrivacyView() }
             .task { await account.refresh() }
         }
     }
