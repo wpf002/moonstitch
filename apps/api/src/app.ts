@@ -26,6 +26,7 @@ export interface AppDeps {
 type PageWithImage = StoryPage & { image: Pick<Image, "id"> | null };
 
 const IdParam = z.object({ id: z.string().uuid() });
+const IdempotencyKey = z.string().uuid().optional();
 const ListQuery = z.object({
   before: z.iso.datetime().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(30),
@@ -142,6 +143,15 @@ export async function buildApp(
     async (req, reply) => {
       const device = req.device!;
       const body = CreateStoryRequest.parse(req.body);
+      const clientRequestId = IdempotencyKey.parse(req.headers["idempotency-key"]);
+
+      if (clientRequestId) {
+        const existing = await prisma.story.findUnique({
+          where: { deviceId_clientRequestId: { deviceId: device.id, clientRequestId } },
+          include: { pages: { include: { image: { select: { id: true } } } } },
+        });
+        if (existing) return reply.code(200).send(toStoryDto(existing));
+      }
 
       if (inFlight.has(device.id)) {
         return reply.code(409).send({ error: "busy", message: "A story is already being written" });
@@ -193,6 +203,7 @@ export async function buildApp(
           interests: body.interests,
           sidekickKind: body.sidekickKind ?? null,
           model: writer.model,
+          clientRequestId: clientRequestId ?? null,
           pages: {
             create: draft.pages.map((p, index) => ({
               index,

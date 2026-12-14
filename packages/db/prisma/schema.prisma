@@ -4,10 +4,10 @@
 // in the names on the device.
 
 generator client {
-  provider               = "prisma-client"
-  output                 = "../src/generated/prisma"
-  moduleFormat           = "esm"
-  importFileExtension    = "js"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
 }
 
 datasource db {
@@ -43,38 +43,41 @@ model Device {
 }
 
 model Story {
-  id            String      @id @default(uuid()) @db.Uuid
-  deviceId      String      @db.Uuid
-  device        Device      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  status        StoryStatus @default(READY)
-  title         String      @db.VarChar(80)
+  id              String      @id @default(uuid()) @db.Uuid
+  deviceId        String      @db.Uuid
+  device          Device      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  status          StoryStatus @default(READY)
+  title           String      @db.VarChar(80)
   // Request inputs kept for "make another like this" and quality review. No names.
-  ageYears      Int         @db.SmallInt
-  pronoun       String      @db.VarChar(8)
-  theme         String      @db.VarChar(32)
-  mood          String      @db.VarChar(16)
-  lengthMinutes Int         @db.SmallInt
-  interests     String[]
-  sidekickKind  String?     @db.VarChar(30)
-  model         String      @db.VarChar(64)
-  createdAt     DateTime    @default(now())
+  ageYears        Int         @db.SmallInt
+  pronoun         String      @db.VarChar(8)
+  theme           String      @db.VarChar(32)
+  mood            String      @db.VarChar(16)
+  lengthMinutes   Int         @db.SmallInt
+  interests       String[]
+  sidekickKind    String?     @db.VarChar(30)
+  model           String      @db.VarChar(64)
+  /// Sent by the app as Idempotency-Key so a retried request returns the story instead of writing another.
+  clientRequestId String?     @db.Uuid
+  createdAt       DateTime    @default(now())
 
   pages StoryPage[]
 
+  @@unique([deviceId, clientRequestId])
   @@index([deviceId, createdAt(sort: Desc)])
   @@index([createdAt])
 }
 
 model StoryPage {
-  id           String      @id @default(uuid()) @db.Uuid
-  storyId      String      @db.Uuid
-  story        Story       @relation(fields: [storyId], references: [id], onDelete: Cascade)
-  index        Int         @db.SmallInt
-  text         String
+  id          String      @id @default(uuid()) @db.Uuid
+  storyId     String      @db.Uuid
+  story       Story       @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  index       Int         @db.SmallInt
+  text        String
   // Scene description used for the illustration. Never contains placeholders.
-  scene        String
-  imageStatus  ImageStatus @default(NONE)
-  image        Image?
+  scene       String
+  imageStatus ImageStatus @default(NONE)
+  image       Image?
 
   @@unique([storyId, index])
 }

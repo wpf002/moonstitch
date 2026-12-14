@@ -240,8 +240,9 @@ private struct WritingOverlay: View {
     @State private var step = 0
     @State private var spin = false
 
-    private static let steps = ["Picking a Place", "Stitching the Plot", "Checking It's Sleepy", "Tucking in the Ending"]
+    private static let steps = ["Picking a Place", "Stitching the Plot", "Checking It's Sleepy", "Tucking in the Ending", "Taking a Little Longer"]
     private static let stepSeconds = 5.0
+    private static let slowSeconds = 40.0
 
     var body: some View {
         ZStack {
@@ -278,10 +279,13 @@ private struct WritingOverlay: View {
             withAnimation(.linear(duration: 8).repeatForever(autoreverses: false)) { spin = true }
         }
         .task {
-            while !Task.isCancelled && step < Self.steps.count - 1 {
+            let lastTimedStep = Self.steps.count - 2
+            while !Task.isCancelled && step < lastTimedStep {
                 try? await Task.sleep(for: .seconds(Self.stepSeconds))
                 withAnimation(.easeInOut(duration: 0.4)) { step += 1 }
             }
+            try? await Task.sleep(for: .seconds(Self.slowSeconds))
+            if !Task.isCancelled { withAnimation(.easeInOut(duration: 0.4)) { step += 1 } }
         }
     }
 }

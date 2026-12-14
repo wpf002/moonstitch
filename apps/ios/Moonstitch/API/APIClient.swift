@@ -69,9 +69,31 @@ enum APIError: LocalizedError {
         }
     }
 
+    var isBusy: Bool {
+        if case let .server(code, _, _) = self { return code == "busy" }
+        return false
+    }
+
     var isDailyLimit: Bool {
         if case let .server(code, _, _) = self { return code == "daily_limit" }
         return false
+    }
+}
+
+/// When a story request may still be running on the server, the app asks again with the same key.
+enum WriteRetry {
+    static let attemptTimeout: TimeInterval = 150
+    static let pause: Duration = .seconds(5)
+    static let deadline: Duration = .seconds(240)
+
+    private static let droppedConnection: Set<URLError.Code> = [
+        .timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost,
+    ]
+
+    static func shouldRetry(_ error: Error, elapsed: Duration) -> Bool {
+        guard elapsed < deadline else { return false }
+        if let urlError = error as? URLError { return droppedConnection.contains(urlError.code) }
+        return (error as? APIError)?.isBusy == true
     }
 }
 
@@ -97,8 +119,20 @@ actor APIClient {
         try await send("GET", "/v1/me")
     }
 
+    /// Writes a story, retrying with the same idempotency key so a dropped connection never
+    /// costs a story or writes two. The server returns the finished story to a retry.
     func createStory(_ request: StoryRequest) async throws -> StoryDTO {
-        try await send("POST", "/v1/stories", body: try encoder.encode(request), timeout: 150)
+        let key = UUID().uuidString.lowercased()
+        let body = try encoder.encode(request)
+        let start = ContinuousClock.now
+        while true {
+            do {
+                return try await send("POST", "/v1/stories", body: body, timeout: WriteRetry.attemptTimeout,
+                                      headers: ["Idempotency-Key": key])
+            } catch where WriteRetry.shouldRetry(error, elapsed: ContinuousClock.now - start) {
+                try await Task.sleep(for: WriteRetry.pause)
+            }
+        }
     }
 
     func story(id: String) async throws -> StoryDTO {
@@ -125,19 +159,21 @@ actor APIClient {
     // MARK: Plumbing
 
     private func send<T: Decodable>(_ method: String, _ path: String, body: Data? = nil,
-                                    timeout: TimeInterval = 30) async throws -> T {
-        let data = try await raw(method, path, body: body, timeout: timeout)
+                                    timeout: TimeInterval = 30, headers: [String: String] = [:]) async throws -> T {
+        let data = try await raw(method, path, body: body, timeout: timeout, headers: headers)
         do { return try decoder.decode(T.self, from: data) } catch { throw APIError.badResponse }
     }
 
     private func raw(_ method: String, _ path: String, body: Data? = nil,
-                     timeout: TimeInterval = 30, retried: Bool = false) async throws -> Data {
+                     timeout: TimeInterval = 30, headers: [String: String] = [:],
+                     retried: Bool = false) async throws -> Data {
         guard let baseURL, let url = URL(string: path, relativeTo: baseURL) else { throw APIError.misconfigured }
         var req = URLRequest(url: url, timeoutInterval: timeout)
         req.httpMethod = method
         let token = try await token()
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Time-Zone")
+        for (field, value) in headers { req.setValue(value, forHTTPHeaderField: field) }
         if let body {
             req.httpBody = body
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -149,7 +185,7 @@ actor APIClient {
         // Server no longer knows this install: get a fresh token once.
         if http.statusCode == 401 && !retried {
             Keychain.delete(Self.tokenKey)
-            return try await raw(method, path, body: body, timeout: timeout, retried: true)
+            return try await raw(method, path, body: body, timeout: timeout, headers: headers, retried: true)
         }
         guard (200..<300).contains(http.statusCode) else {
             if let err = try? decoder.decode(ErrorDTO.self, from: data) {

@@ -146,6 +146,35 @@ describe("creating stories", () => {
     expect(row.model).toBe("fake-model");
   });
 
+  it("returns the saved story when the app retries with the same idempotency key", async () => {
+    const { app, writer } = await setup();
+    const token = await register(app);
+    const key = "6f1c2b9e-3a7d-4c1e-9b2f-8d4e5a6b7c8d";
+    const post = () =>
+      app.inject({
+        method: "POST",
+        url: "/v1/stories",
+        headers: { ...bearer(token), "idempotency-key": key },
+        payload: validRequest,
+      });
+    const first = await post();
+    const retry = await post();
+    expect(first.statusCode).toBe(201);
+    expect(retry.statusCode).toBe(200);
+    expect(retry.json().id).toBe(first.json().id);
+    expect(writer.reviewCalls).toBe(1);
+    const me = await app.inject({ method: "GET", url: "/v1/me", headers: bearer(token) });
+    expect(me.json().storiesToday).toBe(1);
+
+    const bad = await app.inject({
+      method: "POST",
+      url: "/v1/stories",
+      headers: { ...bearer(token), "idempotency-key": "not-a-uuid" },
+      payload: validRequest,
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
   it("rejects bad input before calling the model", async () => {
     const { app, writer } = await setup();
     const token = await register(app);
