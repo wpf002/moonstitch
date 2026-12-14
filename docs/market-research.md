@@ -171,8 +171,8 @@ Sources: each app's App Store description (links in section 2).
 | Moonstitch element | Closest competitor | Risk | Change |
 | --- | --- | --- | --- |
 | Tagline "A new story every night, starring your kid." (`RootView.swift:42`) | Oscar: "Bedtime Stories Starring Your Child" + "A NEW STORY EVERY NIGHT" | **High**: both phrases in one line | Replace with "One Story. One Kid. Tonight." Drop "starring" and "every night" |
-| Name "Moonstitch" | MOONSWITCH, filed Oct 16, 2023, Class 42 software, Moonswitch Software LLC (https://trademarkdir.com/trademark/moonswitch-98225031). One letter apart, similar sound | **Medium** | Run a paid knockout search in Classes 9 and 41 before filing. Different goods class and meaning help |
-| "Stitch" in the name | Disney LILO & STITCH (Class 41, reg. 2845107); DISNEY STITCH (Class 28, pending) (https://trademark.justia.com/756/84/lilo-75684814.html, https://trademark.justia.com/973/13/disney-97313088.html) | **Low**: compound word, different impression | Never use blue-alien imagery or the Lilo & Stitch font. Keep the stitch as a sewing motif |
+| Name "Moonstitch" | MOONSWITCH, live and registered, Class 42 cloud storage, Moonswitch Software LLC, serials 98225031 and 98224961 (USPTO search, Dec 13, 2026). One letter apart, similar sound | **Medium** | Different class (42 cloud storage vs 9/41 kids' stories) and meaning help. Get a trademark attorney's clearance opinion before filing in Classes 9 and 41 |
+| "Stitch" in the name | Disney LILO AND STITCH, live and registered in Class 41 film distribution (serial 99196426) and Class 16 books (serial 76232648); DISNEY STITCH (Class 28, pending) (USPTO search, Dec 13, 2026; https://trademark.justia.com/973/13/disney-97313088.html). Bare STITCH marks are live in Classes 9/41 (Stitch Health, health software, serial 97798515; Stitch Holdings, dating software, serial 86283053) | **Low**: compound word, different impression | Never use blue-alien imagery or the Lilo & Stitch font. Keep the stitch as a sewing motif |
 | Moon / night-sky palette | Moshi (night scenes); sleep apps generally | Low: generic for the category | Keep the amber Lamp accent as the signature |
 | Stitched / sewn look | None of the 10 lists a stitched style (App Store descriptions; screenshots not reviewed) | Low (**unverified visually**) | Keep. It's the most ownable visual asset |
 | Moon-phase date line on Tonight | No match found | Low | Keep |
@@ -187,7 +187,7 @@ Sources: each app's App Store description (links in section 2).
 | App Store name search, "moonstitch" | No app named Moonstitch. Results are moon-phase and cross-stitch apps | https://itunes.apple.com/search?term=moonstitch&country=us&entity=software |
 | Web search "moonstitch" | Only a knitting pattern ("Moonstitched Socks", Ravelry) | https://www.ravelry.com/patterns/library/moonstitched-socks |
 | Trademark aggregators (Justia, trademarkdir) | No MOONSTITCH filing found. Nearest: MOONSWITCH (Class 42) | https://trademarkdir.com/trademark/moonswitch-98225031 |
-| USPTO Trademark Search (tmsearch.uspto.gov) | **Not run.** Automated browser access was blocked in this session. Aggregators can lag | Run it by hand: https://tmsearch.uspto.gov, search `moonstitch`, `moon stitch`, `moonswitch` in Classes 9, 41, 42 |
+| USPTO Trademark Search, wordmark, live and dead, all classes (Dec 13, 2026) | `moonstitch`, `moonstitched`, `moonstich`: **0 results**. `moonswitch`: 2 live registrations (Class 42, Moonswitch Software LLC) + 1 dead (Class 9 guitar pedals). `moon stitch` returns 8,372 OR-matches on "stitch"; none combine moon and stitch | https://tmsearch.uspto.gov |
 
 ## 5. Product Plan
 
@@ -222,7 +222,7 @@ Prices sit inside the $40-$80/yr cluster, above the AI apps ($39.99) and below M
 5. **Bedtime player.** Audio-only dimmed mode, sleep timer, lock-screen controls.
 6. **AI label and Report Story button** on every story.
 7. **App Attest** on `POST /v1/devices` (on the roadmap) so free quotas can't be farmed.
-8. **Tagline change** (section 4) and a manual USPTO search.
+8. **Tagline change** (section 4) and an attorney's clearance opinion on MOONSWITCH before filing.
 
 ### Cut or Defer
 
