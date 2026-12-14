@@ -5,6 +5,7 @@ import { z, ZodError } from "zod";
 import type { PrismaClient, Story, StoryPage, Image } from "@moonstitch/db";
 import {
   CreateStoryRequest,
+  ReportStoryRequest,
   type MeDto,
   type StoryDto,
   type StorySummaryDto,
@@ -26,6 +27,12 @@ export interface AppDeps {
 type PageWithImage = StoryPage & { image: Pick<Image, "id"> | null };
 
 const IdParam = z.object({ id: z.string().uuid() });
+const REPORT_REASON = {
+  scary: "SCARY",
+  unsafe: "UNSAFE",
+  not_sleepy: "NOT_SLEEPY",
+  other: "OTHER",
+} as const satisfies Record<ReportStoryRequest["reason"], string>;
 const IdempotencyKey = z.string().uuid().optional();
 const ListQuery = z.object({
   before: z.iso.datetime().optional(),
@@ -279,6 +286,26 @@ export async function buildApp(
     if (!story) return reply.code(404).send({ error: "not_found", message: "Story not found" });
     return toStoryDto(story);
   });
+
+  app.post(
+    "/v1/stories/:id/report",
+    { preHandler: auth, config: { rateLimit: { max: 20, timeWindow: "1 hour" } } },
+    async (req, reply) => {
+      const { id } = IdParam.parse(req.params);
+      const { reason } = ReportStoryRequest.parse(req.body);
+      const story = await prisma.story.findFirst({
+        where: { id, deviceId: req.device!.id },
+        select: { id: true },
+      });
+      if (!story) return reply.code(404).send({ error: "not_found", message: "Story not found" });
+      await prisma.$transaction([
+        prisma.storyReport.create({ data: { storyId: id, reason: REPORT_REASON[reason] } }),
+        prisma.story.update({ where: { id }, data: { status: "REPORTED" } }),
+      ]);
+      req.log.warn({ storyId: id, reason }, "story reported");
+      return reply.code(204).send();
+    },
+  );
 
   app.delete("/v1/stories/:id", { preHandler: auth }, async (req, reply) => {
     const { id } = IdParam.parse(req.params);

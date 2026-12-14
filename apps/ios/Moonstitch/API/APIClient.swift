@@ -40,6 +40,23 @@ struct StorySummaryDTO: Decodable, Hashable, Identifiable {
     let coverUrl: String?
 }
 
+enum ReportReason: String, CaseIterable, Identifiable {
+    case scary, unsafe
+    case notSleepy = "not_sleepy"
+    case other
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .scary: "Too Scary"
+        case .unsafe: "Not Safe for Kids"
+        case .notSleepy: "Not a Bedtime Story"
+        case .other: "Something Else"
+        }
+    }
+}
+
 struct MeDTO: Decodable {
     let plan: String
     let storiesToday: Int
@@ -143,6 +160,11 @@ actor APIClient {
         struct Page: Decodable { let stories: [StorySummaryDTO] }
         let page: Page = try await send("GET", "/v1/stories?limit=50")
         return page.stories
+    }
+
+    func reportStory(id: String, reason: ReportReason) async throws {
+        let body = try encoder.encode(["reason": reason.rawValue])
+        _ = try await raw("POST", "/v1/stories/\(id)/report", body: body)
     }
 
     func deleteStory(id: String) async throws {

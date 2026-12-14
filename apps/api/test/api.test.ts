@@ -354,6 +354,35 @@ describe("reading stories", () => {
     expect(await prisma().storyPage.count()).toBe(0);
   });
 
+  it("hides a reported story from the Library and keeps the report", async () => {
+    const { app } = await setup();
+    const mine = await register(app);
+    const theirs = await register(app);
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/stories",
+      headers: bearer(mine),
+      payload: validRequest,
+    });
+    const id = created.json().id as string;
+    const report = (token: string, reason: string) =>
+      app.inject({
+        method: "POST",
+        url: `/v1/stories/${id}/report`,
+        headers: bearer(token),
+        payload: { reason },
+      });
+
+    expect((await report(theirs, "scary")).statusCode).toBe(404);
+    expect((await report(mine, "boring")).statusCode).toBe(400);
+    expect((await report(mine, "scary")).statusCode).toBe(204);
+
+    const list = await app.inject({ method: "GET", url: "/v1/stories", headers: bearer(mine) });
+    expect(list.json().stories).toEqual([]);
+    const stored = await prisma().storyReport.findMany();
+    expect(stored.map((r) => r.reason)).toEqual(["SCARY"]);
+  });
+
   it("shows free devices only their newest stories and Plus devices all of them", async () => {
     const { app } = await setup({ config: testConfig({ FREE_LIBRARY_STORIES: "2" }) });
     const token = await register(app);

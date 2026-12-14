@@ -89,5 +89,9 @@ export const MeDto = z.object({
 });
 export type MeDto = z.infer<typeof MeDto>;
 
+export const REPORT_REASONS = ["scary", "unsafe", "not_sleepy", "other"] as const;
+export const ReportStoryRequest = z.object({ reason: z.enum(REPORT_REASONS) }).strict();
+export type ReportStoryRequest = z.infer<typeof ReportStoryRequest>;
+
 export const ErrorDto = z.object({ error: z.string(), message: z.string() });
 export type ErrorDto = z.infer<typeof ErrorDto>;

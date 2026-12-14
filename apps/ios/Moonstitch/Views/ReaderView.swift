@@ -9,6 +9,8 @@ struct ReaderView: View {
     @State private var page = 0
     @State private var autoTurn = false
     @State private var choosingVoice = false
+    @State private var reporting = false
+    @State private var reportError: String?
     private let kid: Kid?
     private let personalizer: Personalizer
 
@@ -59,6 +61,27 @@ struct ReaderView: View {
         }
         .task { await pollForPictures() }
         .sheet(isPresented: $choosingVoice) { VoicePickerView(narrator: narrator, heroName: kid?.name ?? "") }
+        .confirmationDialog("Report Story", isPresented: $reporting, titleVisibility: .visible) {
+            ForEach(ReportReason.allCases) { reason in
+                Button(reason.label) { Task { await report(reason) } }
+            }
+        } message: {
+            Text("It leaves your Library and goes to us for review.")
+        }
+        .alert("Couldn't Send Report", isPresented: Binding(get: { reportError != nil }, set: { if !$0 { reportError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(reportError ?? "")
+        }
+    }
+
+    private func report(_ reason: ReportReason) async {
+        do {
+            try await APIClient.shared.reportStory(id: story.id, reason: reason)
+            dismiss()
+        } catch {
+            reportError = error.localizedDescription
+        }
     }
 
     private var topBar: some View {
@@ -76,16 +99,20 @@ struct ReaderView: View {
 
             PageProgress(current: page, total: pages.count)
 
-            Button { narrator.stop(); choosingVoice = true } label: {
-                Image(systemName: "waveform")
+            Menu {
+                Button { narrator.stop(); choosingVoice = true } label: { Label("Voice", systemImage: "waveform") }
+                Button(role: .destructive) { narrator.stop(); reporting = true } label: {
+                    Label("Report Story", systemImage: "flag")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Palette.moon)
                     .frame(width: 44, height: 44)
                     .background(Palette.dusk.opacity(0.85), in: Circle())
                     .stitched(Circle(), inset: 3)
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel("Voice")
+            .accessibilityLabel("Story Options")
         }
         .padding(.horizontal, Space.screen)
         .padding(.top, Space.s)
@@ -210,12 +237,17 @@ private struct PageView: View {
             VStack(alignment: .leading, spacing: Space.xl) {
                 Picture(page: page, theme: theme)
                 if let title {
-                    Text(title)
-                        .font(Typeface.title(32))
-                        .foregroundStyle(Palette.lamp)
-                        .lineSpacing(2)
-                        .multilineTextAlignment(.leading)
-                        .accessibilityAddTraits(.isHeader)
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text(title)
+                            .font(Typeface.title(32))
+                            .foregroundStyle(Palette.lamp)
+                            .lineSpacing(2)
+                            .multilineTextAlignment(.leading)
+                            .accessibilityAddTraits(.isHeader)
+                        Label("Written by AI", systemImage: "sparkles")
+                            .font(Typeface.ui(.caption, weight: .medium))
+                            .foregroundStyle(Palette.haze)
+                    }
                 }
                 Text(text)
                     .font(Typeface.story(21))

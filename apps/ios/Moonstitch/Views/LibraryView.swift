@@ -63,7 +63,9 @@ struct LibraryView: View {
             .navigationTitle("Library")
             .refreshable { await load() }
             .task { await load() }
-            .fullScreenCover(item: $opened) { ReaderView(story: $0.story, kid: $0.kid) }
+            .fullScreenCover(item: $opened, onDismiss: { Task { await load() } }) {
+                ReaderView(story: $0.story, kid: $0.kid)
+            }
         }
     }
 

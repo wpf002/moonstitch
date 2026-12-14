@@ -22,6 +22,14 @@ enum Plan {
 enum StoryStatus {
   READY
   FAILED
+  REPORTED
+}
+
+enum ReportReason {
+  SCARY
+  UNSAFE
+  NOT_SLEEPY
+  OTHER
 }
 
 enum ImageStatus {
@@ -61,7 +69,8 @@ model Story {
   clientRequestId String?     @db.Uuid
   createdAt       DateTime    @default(now())
 
-  pages StoryPage[]
+  pages   StoryPage[]
+  reports StoryReport[]
 
   @@unique([deviceId, clientRequestId])
   @@index([deviceId, createdAt(sort: Desc)])
@@ -89,4 +98,15 @@ model Image {
   mimeType  String    @db.VarChar(32)
   bytes     Bytes
   createdAt DateTime  @default(now())
+}
+
+/// A parent flagged a story. The story is hidden from that device's Library and kept for review.
+model StoryReport {
+  id        String       @id @default(uuid()) @db.Uuid
+  storyId   String       @db.Uuid
+  story     Story        @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  reason    ReportReason
+  createdAt DateTime     @default(now())
+
+  @@index([createdAt])
 }

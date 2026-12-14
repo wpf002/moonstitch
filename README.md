@@ -92,6 +92,7 @@ All `/v1` routes except `POST /v1/devices` need `Authorization: Bearer ms_...`.
 | `POST /v1/stories`       | Writes, checks and saves a story; queues illustrations   |
 | `GET /v1/stories`        | Caller's stories, newest first, with cover URL           |
 | `GET /v1/stories/:id`    | One story with page image status                         |
+| `POST /v1/stories/:id/report` | Report a story (scary, unsafe, not_sleepy, other); hides it |
 | `DELETE /v1/stories/:id` | Deletes a story and its pictures                         |
 | `GET /v1/images/:id`     | JPEG for one page (owner only)                           |
 
