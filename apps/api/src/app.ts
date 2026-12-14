@@ -1,9 +1,16 @@
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { z, ZodError } from "zod";
 import type { SignedDataVerifier } from "@apple/app-store-server-library";
-import type { Device, PrismaClient, Story, StoryPage, Image } from "@moonstitch/db";
+import {
+  Prisma,
+  type Device,
+  type PrismaClient,
+  type Story,
+  type StoryPage,
+  type Image,
+} from "@moonstitch/db";
 import {
   CreateStoryRequest,
   ReportStoryRequest,
@@ -12,6 +19,12 @@ import {
   type StoryDto,
   type StorySummaryDto,
 } from "@moonstitch/types";
+import {
+  CHALLENGE_TTL_MS,
+  RegisterDeviceRequest,
+  newChallenge,
+  type AttestationVerifier,
+} from "./attest.js";
 import { newDeviceToken, requireDevice } from "./auth.js";
 import type { Config } from "./config.js";
 import { Illustrator, type ImageGenerator } from "./images.js";
@@ -32,6 +45,8 @@ export interface AppDeps {
   writer: StoryWriter;
   images: ImageGenerator | null;
   storeKit: SignedDataVerifier[];
+  /** Null turns App Attest off (tests and the simulator); config refuses that in production. */
+  appAttest: AttestationVerifier | null;
 }
 
 type PageWithImage = StoryPage & { image: Pick<Image, "id"> | null };
@@ -118,13 +133,71 @@ export async function buildApp(
     return { ok: true };
   });
 
-  // Register an install. Rate limited per IP because tokens are free to mint.
+  // One-time value for the app to sign into its App Attest attestation.
+  app.post(
+    "/v1/devices/challenge",
+    { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } },
+    async (_req, reply) => {
+      const value = newChallenge();
+      await prisma.$transaction([
+        prisma.attestChallenge.deleteMany({ where: { expiresAt: { lt: new Date() } } }),
+        prisma.attestChallenge.create({
+          data: { value, expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS) },
+        }),
+      ]);
+      return reply.code(201).send({ challenge: value });
+    },
+  );
+
+  const refuseRegistration = (reply: FastifyReply, error: string, message: string) =>
+    reply.code(401).send({ error, message });
+
+  // Register an install. With App Attest on, only a genuine copy of the app on a real
+  // device can do this, and each attested key registers once, so free quotas can't be farmed.
   app.post(
     "/v1/devices",
     { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } },
-    async (_req, reply) => {
+    async (req, reply) => {
+      let appAttestKeyId: string | null = null;
+      if (deps.appAttest) {
+        const parsed = RegisterDeviceRequest.safeParse(req.body ?? {});
+        if (!parsed.success) {
+          return refuseRegistration(reply, "attestation_required", "Update the app to continue");
+        }
+        const { keyId, attestation, challenge } = parsed.data;
+        const { count } = await prisma.attestChallenge.deleteMany({
+          where: { value: challenge, expiresAt: { gt: new Date() } },
+        });
+        if (count === 0) {
+          return refuseRegistration(reply, "invalid_challenge", "Try again");
+        }
+        try {
+          deps.appAttest({ keyId, attestation: Buffer.from(attestation, "base64"), challenge });
+        } catch (err) {
+          req.log.warn(
+            { reason: err instanceof Error ? err.message : String(err) },
+            "attestation rejected",
+          );
+          return refuseRegistration(
+            reply,
+            "attestation_failed",
+            "This copy of the app couldn't be verified",
+          );
+        }
+        appAttestKeyId = keyId;
+      }
+
       const { token, hash } = newDeviceToken();
-      await prisma.device.create({ data: { tokenHash: hash } });
+      try {
+        await prisma.device.create({ data: { tokenHash: hash, appAttestKeyId } });
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+          return reply
+            .code(409)
+            .send({ error: "key_in_use", message: "This app key is already registered" });
+        }
+        throw err;
+      }
       return reply.code(201).send({ token });
     },
   );

@@ -5,6 +5,10 @@ const bool = z
   .optional()
   .transform((v) => v === "true" || v === "1");
 
+/** Lets `NAME=` in .env mean unset, as `.env.example` ships blanks. */
+const optionalSetting = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
+
 const Env = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -27,12 +31,11 @@ const Env = z
     FREE_MAX_KIDS: z.coerce.number().int().min(1).default(1),
     PLUS_MAX_KIDS: z.coerce.number().int().min(1).default(4),
     APPLE_BUNDLE_ID: z.string().min(1).default("com.fotiventures.moonstitch"),
-    APPLE_APP_ID: z.preprocess(
-      (v) => (v === "" ? undefined : v),
-      z.coerce.number().int().positive().optional(),
-    ),
+    APPLE_APP_ID: optionalSetting(z.coerce.number().int().positive()),
     STOREKIT_ENVIRONMENT: z.enum(["production", "xcode"]).default("xcode"),
     SUBSCRIPTION_MAX_DEVICES: z.coerce.number().int().min(1).default(10),
+    APP_ATTEST: z.enum(["off", "development", "production"]).default("off"),
+    APPLE_TEAM_ID: optionalSetting(z.string().regex(/^[A-Z0-9]{10}$/)),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.ANTHROPIC_API_KEY) {
@@ -54,6 +57,20 @@ const Env = z
         code: "custom",
         path: ["APPLE_APP_ID"],
         message: "required when STOREKIT_ENVIRONMENT=production",
+      });
+    }
+    if (env.NODE_ENV === "production" && env.APP_ATTEST !== "production") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["APP_ATTEST"],
+        message: "must be production in production so registrations come from the real app",
+      });
+    }
+    if (env.APP_ATTEST !== "off" && !env.APPLE_TEAM_ID) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["APPLE_TEAM_ID"],
+        message: "required when APP_ATTEST is on",
       });
     }
     if (env.IMAGE_PROVIDER === "openai" && !env.OPENAI_API_KEY) {

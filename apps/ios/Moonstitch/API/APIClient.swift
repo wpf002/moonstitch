@@ -218,17 +218,34 @@ actor APIClient {
             Keychain.delete(Self.tokenKey)
             return try await raw(method, path, body: body, timeout: timeout, headers: headers, retried: true)
         }
-        guard (200..<300).contains(http.statusCode) else {
-            if let err = try? decoder.decode(ErrorDTO.self, from: data) {
-                throw APIError.server(code: err.error, message: err.message, status: http.statusCode)
-            }
-            throw APIError.server(code: "http_\(http.statusCode)", message: "Server error \(http.statusCode)",
-                                  status: http.statusCode)
-        }
+        guard (200..<300).contains(http.statusCode) else { throw failure(data, status: http.statusCode) }
         return data
     }
 
     private static let tokenKey = "device-token"
+
+    private func challenge(baseURL: URL) async throws -> String {
+        guard let url = URL(string: "/v1/devices/challenge", relativeTo: baseURL) else { throw APIError.misconfigured }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        let (data, response) = try await session.data(for: req)
+        try expect(201, data, response)
+        struct ChallengeDTO: Decodable { let challenge: String }
+        return try decoder.decode(ChallengeDTO.self, from: data).challenge
+    }
+
+    private func expect(_ status: Int, _ data: Data, _ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse else { throw APIError.badResponse }
+        guard http.statusCode == status else { throw failure(data, status: http.statusCode) }
+    }
+
+    /// The server's own error message when it sent one.
+    private func failure(_ data: Data, status: Int) -> APIError {
+        if let err = try? decoder.decode(ErrorDTO.self, from: data) {
+            return .server(code: err.error, message: err.message, status: status)
+        }
+        return .server(code: "http_\(status)", message: "Server error \(status)", status: status)
+    }
 
     private func token() async throws -> String {
         if let existing = Keychain.read(Self.tokenKey) { return existing }
@@ -237,8 +254,13 @@ actor APIClient {
         }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
+        if DeviceAttestation.isSupported {
+            let registration = try await DeviceAttestation.register(challenge: try await challenge(baseURL: baseURL))
+            req.httpBody = try encoder.encode(registration)
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         let (data, response) = try await session.data(for: req)
-        guard (response as? HTTPURLResponse)?.statusCode == 201 else { throw APIError.badResponse }
+        try expect(201, data, response)
         struct TokenDTO: Decodable { let token: String }
         let token = try decoder.decode(TokenDTO.self, from: data).token
         Keychain.save(token, for: Self.tokenKey)

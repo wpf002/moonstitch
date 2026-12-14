@@ -21,6 +21,7 @@
     "@moonstitch/db": "workspace:*",
     "@moonstitch/types": "workspace:*",
     "fastify": "5.12.9",
+    "node-app-attest": "2.2.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

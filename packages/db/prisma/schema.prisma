@@ -48,12 +48,22 @@ model Device {
   planExpiresAt                 DateTime?
   /// Links devices that share one App Store subscription so a single purchase can't unlock unlimited installs.
   appStoreOriginalTransactionId String?   @db.VarChar(64)
+  /// App Attest key the install proved at registration. One key registers one device.
+  appAttestKeyId                String?   @unique @db.VarChar(64)
   createdAt                     DateTime  @default(now())
   lastSeenAt                    DateTime  @default(now())
 
   stories Story[]
 
   @@index([appStoreOriginalTransactionId])
+}
+
+/// One-time value the app signs into its App Attest attestation before registering.
+model AttestChallenge {
+  value     String   @id @db.VarChar(64)
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }
 
 model Story {

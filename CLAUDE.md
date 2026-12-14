@@ -28,6 +28,7 @@ xcodebuild -project apps/ios/Moonstitch.xcodeproj -scheme Moonstitch \
 - `apps/api/src/story/`: `anthropic.ts` (prompts + forced tool calls), `checks.ts` (deterministic checks), `generate.ts` (write, check, review, one retry).
 - `apps/api/src/images.ts`: OpenAI image generator and the in-process `Illustrator` queue.
 - `apps/api/src/subscriptions.ts`: StoreKit verifiers (Apple root CA in `apps/api/certs`), plan period rules. Tests sign transactions with a throwaway chain from `test/app-store.ts`.
+- `apps/api/src/attest.ts`: App Attest check for `POST /v1/devices` (`node-app-attest`); `APP_ATTEST=off` is the simulator and test bypass and config refuses it in production.
 - `apps/api/src/auth.ts`: device tokens (`ms_` + 32 random bytes, only the SHA-256 is stored).
 - `packages/types`: zod request schema and the `{{HERO}}` / `{{SIDEKICK}}` tokens. Shared by API and tests.
 - `packages/db`: Prisma 7 schema, migrations, `createPrisma()` with the pg driver adapter.

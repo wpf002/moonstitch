@@ -1,5 +1,6 @@
 import { createPrisma } from "@moonstitch/db";
 import { buildApp } from "./app.js";
+import { appAttestVerifier } from "./attest.js";
 import { loadConfig } from "./config.js";
 import { OpenAIImageGenerator } from "./images.js";
 import { AnthropicStoryWriter } from "./story/anthropic.js";
@@ -21,6 +22,7 @@ const { app, illustrator } = await buildApp({
       ? new OpenAIImageGenerator(config.OPENAI_API_KEY, config.OPENAI_IMAGE_MODEL)
       : null,
   storeKit: storeKitVerifiers(config),
+  appAttest: appAttestVerifier(config),
 });
 
 const shutdown = async (signal: string) => {

@@ -13,7 +13,7 @@ Built from the product plan in `docs/market-research.md` (section 5). Ordered so
 | 5   | Bedtime player             | Sleep timer, dimmed audio-only mode, lock-screen and Control Center play/pause.                                                                                                                                                      | done   |
 | 6   | Plus subscription          | StoreKit 2: $7.99/mo or $49.99/yr with a 7-day trial, restore, Family Sharing. The server verifies the signed transaction and sets `Device.plan`; the client never sends a plan.                                                     | done   |
 | 7   | Privacy and parental gate  | Privacy policy, `PrivacyInfo.xcprivacy`, App Privacy answers, a parental gate before purchase and outside links, no third-party analytics.                                                                                           | done   |
-| 8   | App Attest                 | `POST /v1/devices` requires an App Attest assertion so free quotas can't be farmed.                                                                                                                                                  | next   |
+| 8   | App Attest                 | `POST /v1/devices` requires an App Attest assertion so free quotas can't be farmed.                                                                                                                                                  | done   |
 | 9   | Tagline                    | "One story. One kid. Tonight." replaces wording close to Oscar Stories.                                                                                                                                                              | done   |
 
 ## After Launch
