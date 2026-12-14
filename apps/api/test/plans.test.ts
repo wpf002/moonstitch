@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TIME_ZONE, parseTimeZone, planLimits, startOfLocalDay } from "../src/plans.js";
+import {
+  DEFAULT_TIME_ZONE,
+  effectivePlan,
+  parseTimeZone,
+  planLimits,
+  startOfLocalDay,
+} from "../src/plans.js";
 import { testConfig } from "./helpers.js";
 
 describe("startOfLocalDay", () => {
@@ -45,5 +51,46 @@ describe("planLimits", () => {
       maxKids: 4,
       libraryStories: null,
     });
+  });
+});
+
+describe("effectivePlan", () => {
+  const now = new Date("2026-12-13T12:00:00Z");
+
+  it("keeps Plus until the paid period ends", () => {
+    const planExpiresAt = new Date("2026-12-14T00:00:00Z");
+    expect(effectivePlan({ plan: "PLUS", planExpiresAt }, now)).toBe("PLUS");
+    expect(effectivePlan({ plan: "PLUS", planExpiresAt }, new Date("2026-12-15T00:00:00Z"))).toBe(
+      "FREE",
+    );
+  });
+
+  it("treats Plus with no expiry as comped", () => {
+    expect(effectivePlan({ plan: "PLUS", planExpiresAt: null }, now)).toBe("PLUS");
+  });
+
+  it("leaves Free as Free", () => {
+    expect(effectivePlan({ plan: "FREE", planExpiresAt: new Date("2030-01-01") }, now)).toBe(
+      "FREE",
+    );
+  });
+});
+
+describe("StoreKit config", () => {
+  it("treats a blank APPLE_APP_ID as unset", () => {
+    expect(testConfig({ APPLE_APP_ID: "" }).APPLE_APP_ID).toBeUndefined();
+  });
+
+  it("refuses unsigned Xcode transactions in production", () => {
+    expect(() =>
+      testConfig({ NODE_ENV: "production", ANTHROPIC_API_KEY: "k", STOREKIT_ENVIRONMENT: "xcode" }),
+    ).toThrow(/STOREKIT_ENVIRONMENT/);
+    expect(() =>
+      testConfig({
+        NODE_ENV: "production",
+        ANTHROPIC_API_KEY: "k",
+        STOREKIT_ENVIRONMENT: "production",
+      }),
+    ).toThrow(/APPLE_APP_ID/);
   });
 });

@@ -14,6 +14,7 @@ struct TonightView: View {
     @State private var error: String?
     @Environment(Account.self) private var account
     @State private var opened: OpenedStory?
+    @State private var showingPlus = false
 
     private var kid: Kid? { kids.first { $0.id == kidId } ?? kids.first }
     private var me: MeDTO? { account.me }
@@ -48,6 +49,7 @@ struct TonightView: View {
             .safeAreaInset(edge: .bottom) { writeBar }
             .toolbar(.hidden, for: .navigationBar)
             .task { await account.refresh() }
+            .sheet(isPresented: $showingPlus) { PlusView() }
             .fullScreenCover(item: $opened) { open in
                 ReaderView(story: open.story, kid: open.kid)
             }
@@ -146,13 +148,22 @@ struct TonightView: View {
                 .card(radius: Radius.small, fill: Palette.night, thread: Palette.ember.opacity(0.4))
                 .transition(.opacity)
             }
-            Button {
-                Task { await write() }
-            } label: {
-                Label("Write Tonight's Story", systemImage: "sparkles")
+            if outOfStories && !account.isPlus {
+                Button {
+                    showingPlus = true
+                } label: {
+                    Label("Get More Stories", systemImage: "sparkles")
+                }
+                .buttonStyle(LampButtonStyle())
+            } else {
+                Button {
+                    Task { await write() }
+                } label: {
+                    Label("Write Tonight's Story", systemImage: "sparkles")
+                }
+                .buttonStyle(LampButtonStyle())
+                .disabled(writing || kid == nil || outOfStories)
             }
-            .buttonStyle(LampButtonStyle())
-            .disabled(writing || kid == nil || outOfStories)
 
             if let me {
                 Text(quotaLabel(me))

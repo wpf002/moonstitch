@@ -68,7 +68,10 @@ targets:
   MoonstitchTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [MoonstitchTests]
+    sources:
+      - MoonstitchTests
+      - path: Moonstitch.storekit
+        buildPhase: resources
     dependencies:
       - target: Moonstitch
     settings:
@@ -80,5 +83,7 @@ schemes:
       targets:
         Moonstitch: all
         MoonstitchTests: [test]
+    run:
+      storeKitConfiguration: Moonstitch.storekit
     test:
       targets: [MoonstitchTests]

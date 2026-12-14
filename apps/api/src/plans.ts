@@ -64,3 +64,12 @@ export function startOfLocalDay(now: Date, timeZone: string): Date {
   );
   return new Date(localMidnightAsUtc - offsetMinutes * 60_000);
 }
+
+/** A PLUS device whose paid period has ended is treated as FREE until a renewal is verified. */
+export function effectivePlan(
+  device: { plan: PlanName; planExpiresAt: Date | null },
+  now = new Date(),
+): PlanName {
+  if (device.plan !== "PLUS") return "FREE";
+  return device.planExpiresAt === null || device.planExpiresAt > now ? "PLUS" : "FREE";
+}

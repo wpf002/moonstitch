@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import type { SignedDataVerifier } from "@apple/app-store-server-library";
 import { createPrisma, type PrismaClient } from "@moonstitch/db";
 import { HERO, SIDEKICK, type CreateStoryRequest } from "@moonstitch/types";
 import { buildApp } from "../src/app.js";
@@ -96,13 +97,16 @@ export async function resetDb(): Promise<void> {
   await prisma().$executeRawUnsafe(`TRUNCATE "Image", "StoryPage", "Story", "Device" CASCADE`);
 }
 
-export async function setup(opts: { config?: Config; images?: ImageGenerator | null } = {}) {
+export async function setup(
+  opts: { config?: Config; images?: ImageGenerator | null; storeKit?: SignedDataVerifier[] } = {},
+) {
   const writer = new FakeWriter();
   const { app, illustrator } = await buildApp({
     config: opts.config ?? testConfig(),
     prisma: prisma(),
     writer,
     images: opts.images ?? null,
+    storeKit: opts.storeKit ?? [],
   });
   await app.ready();
   return { app, illustrator, writer };

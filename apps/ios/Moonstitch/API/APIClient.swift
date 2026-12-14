@@ -136,6 +136,11 @@ actor APIClient {
         try await send("GET", "/v1/me")
     }
 
+    func verifySubscription(signedTransaction: String) async throws -> MeDTO {
+        let body = try encoder.encode(["signedTransaction": signedTransaction])
+        return try await send("POST", "/v1/subscriptions/verify", body: body)
+    }
+
     /// Writes a story, retrying with the same idempotency key so a dropped connection never
     /// costs a story or writes two. The server returns the finished story to a retry.
     func createStory(_ request: StoryRequest) async throws -> StoryDTO {

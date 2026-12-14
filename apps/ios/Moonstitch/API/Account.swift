@@ -18,6 +18,10 @@ final class Account {
         }
     }
 
+    func update(_ me: MeDTO) {
+        self.me = me
+    }
+
     /// Kids live only on the phone, so this limit can't be checked by the server.
     func canAddKid(currentCount: Int) -> Bool {
         guard let me else { return true }

@@ -26,6 +26,13 @@ const Env = z
     FREE_LIBRARY_STORIES: z.coerce.number().int().min(1).default(7),
     FREE_MAX_KIDS: z.coerce.number().int().min(1).default(1),
     PLUS_MAX_KIDS: z.coerce.number().int().min(1).default(4),
+    APPLE_BUNDLE_ID: z.string().min(1).default("com.fotiventures.moonstitch"),
+    APPLE_APP_ID: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.coerce.number().int().positive().optional(),
+    ),
+    STOREKIT_ENVIRONMENT: z.enum(["production", "xcode"]).default("xcode"),
+    SUBSCRIPTION_MAX_DEVICES: z.coerce.number().int().min(1).default(10),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.ANTHROPIC_API_KEY) {
@@ -33,6 +40,20 @@ const Env = z
         code: "custom",
         path: ["ANTHROPIC_API_KEY"],
         message: "required in production",
+      });
+    }
+    if (env.NODE_ENV === "production" && env.STOREKIT_ENVIRONMENT !== "production") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["STOREKIT_ENVIRONMENT"],
+        message: "must be production in production: xcode skips signature checks",
+      });
+    }
+    if (env.STOREKIT_ENVIRONMENT === "production" && env.APPLE_APP_ID === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["APPLE_APP_ID"],
+        message: "required when STOREKIT_ENVIRONMENT=production",
       });
     }
     if (env.IMAGE_PROVIDER === "openai" && !env.OPENAI_API_KEY) {

@@ -331,3 +331,25 @@ struct MoonMark: View {
         .accessibilityHidden(true)
     }
 }
+
+/// A lamp-colored inline link that opens the Plus paywall.
+struct PlusLink: View {
+    let title: String
+    let action: () -> Void
+
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: "sparkles")
+                .font(Typeface.ui(.footnote, weight: .semibold))
+                .foregroundStyle(Palette.lamp)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+    }
+}

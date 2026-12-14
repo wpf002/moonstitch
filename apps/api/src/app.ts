@@ -2,10 +2,12 @@ import Fastify, { type FastifyInstance } from "fastify";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { z, ZodError } from "zod";
-import type { PrismaClient, Story, StoryPage, Image } from "@moonstitch/db";
+import type { SignedDataVerifier } from "@apple/app-store-server-library";
+import type { Device, PrismaClient, Story, StoryPage, Image } from "@moonstitch/db";
 import {
   CreateStoryRequest,
   ReportStoryRequest,
+  VerifySubscriptionRequest,
   type MeDto,
   type StoryDto,
   type StorySummaryDto,
@@ -13,8 +15,15 @@ import {
 import { newDeviceToken, requireDevice } from "./auth.js";
 import type { Config } from "./config.js";
 import { Illustrator, type ImageGenerator } from "./images.js";
-import { parseTimeZone, planLimits, startOfLocalDay } from "./plans.js";
+import { effectivePlan, parseTimeZone, planLimits, startOfLocalDay } from "./plans.js";
 import { generateStory } from "./story/generate.js";
+import {
+  InvalidTransactionError,
+  RetryableVerificationError,
+  applyPlusPeriod,
+  plusPeriod,
+  verifyTransaction,
+} from "./subscriptions.js";
 import { GenerationError, type StoryWriter } from "./story/types.js";
 
 export interface AppDeps {
@@ -22,6 +31,7 @@ export interface AppDeps {
   prisma: PrismaClient;
   writer: StoryWriter;
   images: ImageGenerator | null;
+  storeKit: SignedDataVerifier[];
 }
 
 type PageWithImage = StoryPage & { image: Pick<Image, "id"> | null };
@@ -130,19 +140,79 @@ export async function buildApp(
       },
     });
 
-  app.get("/v1/me", { preHandler: auth }, async (req): Promise<MeDto> => {
-    const device = req.device!;
-    const limits = planLimits(device.plan, config);
-    const storiesToday = await storiesSinceLocalMidnight(device.id, req.headers["x-time-zone"]);
+  const limitsFor = (device: Device) => planLimits(effectivePlan(device), config);
+
+  async function meFor(device: Device, timeZoneHeader: string | string[] | undefined) {
+    const plan = effectivePlan(device);
+    const limits = planLimits(plan, config);
+    const storiesToday = await storiesSinceLocalMidnight(device.id, timeZoneHeader);
     return {
-      plan: device.plan,
+      plan,
       storiesToday,
       dailyLimit: limits.dailyStories,
       maxKids: limits.maxKids,
       libraryLimit: limits.libraryStories,
       allPagesIllustrated: limits.illustratedPages === null,
-    };
-  });
+    } satisfies MeDto;
+  }
+
+  app.get("/v1/me", { preHandler: auth }, async (req): Promise<MeDto> =>
+    meFor(req.device!, req.headers["x-time-zone"]),
+  );
+
+  app.post(
+    "/v1/subscriptions/verify",
+    { preHandler: auth, config: { rateLimit: { max: 30, timeWindow: "1 hour" } } },
+    async (req, reply) => {
+      const device = req.device!;
+      const { signedTransaction } = VerifySubscriptionRequest.parse(req.body);
+      let period;
+      try {
+        period = plusPeriod(await verifyTransaction(deps.storeKit, signedTransaction));
+      } catch (err) {
+        if (err instanceof InvalidTransactionError) {
+          req.log.warn({ reason: err.message }, "subscription rejected");
+          return reply
+            .code(400)
+            .send({ error: "invalid_transaction", message: "That purchase couldn't be checked" });
+        }
+        if (err instanceof RetryableVerificationError) {
+          return reply.code(503).send({
+            error: "store_unavailable",
+            message: "Couldn't reach the App Store. Try again.",
+          });
+        }
+        throw err;
+      }
+
+      if (device.appStoreOriginalTransactionId !== period.originalTransactionId) {
+        const sharing = await prisma.device.count({
+          where: {
+            appStoreOriginalTransactionId: period.originalTransactionId,
+            id: { not: device.id },
+          },
+        });
+        if (sharing >= config.SUBSCRIPTION_MAX_DEVICES) {
+          req.log.warn("subscription on too many devices");
+          return reply.code(409).send({
+            error: "too_many_devices",
+            message: "This subscription is already on too many devices",
+          });
+        }
+      }
+
+      const next = applyPlusPeriod(device, period);
+      const updated = await prisma.device.update({
+        where: { id: device.id },
+        data: {
+          plan: next.plan,
+          planExpiresAt: next.planExpiresAt,
+          appStoreOriginalTransactionId: next.appStoreOriginalTransactionId,
+        },
+      });
+      return meFor(updated, req.headers["x-time-zone"]);
+    },
+  );
 
   app.post(
     "/v1/stories",
@@ -164,7 +234,7 @@ export async function buildApp(
         return reply.code(409).send({ error: "busy", message: "A story is already being written" });
       }
 
-      const limits = planLimits(device.plan, config);
+      const limits = limitsFor(device);
       const [mine, everyone] = await Promise.all([
         storiesSinceLocalMidnight(device.id, req.headers["x-time-zone"]),
         prisma.story.count({ where: { createdAt: { gte: startOfUtcDay() } } }),
@@ -251,7 +321,7 @@ export async function buildApp(
     async (req): Promise<{ stories: StorySummaryDto[] }> => {
       const q = ListQuery.parse(req.query);
       const device = req.device!;
-      const oldestKept = await oldestKeptStory(device.id, planLimits(device.plan, config));
+      const oldestKept = await oldestKeptStory(device.id, limitsFor(device));
       const stories = await prisma.story.findMany({
         where: {
           deviceId: device.id,

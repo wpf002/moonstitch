@@ -95,3 +95,9 @@ export type ReportStoryRequest = z.infer<typeof ReportStoryRequest>;
 
 export const ErrorDto = z.object({ error: z.string(), message: z.string() });
 export type ErrorDto = z.infer<typeof ErrorDto>;
+
+/** A StoreKit 2 `Transaction.jwsRepresentation`. The server verifies Apple's signature; the app never sends a plan. */
+export const VerifySubscriptionRequest = z
+  .object({ signedTransaction: z.string().min(1).max(12_000) })
+  .strict();
+export type VerifySubscriptionRequest = z.infer<typeof VerifySubscriptionRequest>;

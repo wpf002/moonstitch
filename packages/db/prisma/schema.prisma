@@ -41,13 +41,19 @@ enum ImageStatus {
 
 // One install of the app. Auth is a random bearer token; only its SHA-256 is stored.
 model Device {
-  id         String   @id @default(uuid()) @db.Uuid
-  tokenHash  String   @unique @db.Char(64)
-  plan       Plan     @default(FREE)
-  createdAt  DateTime @default(now())
-  lastSeenAt DateTime @default(now())
+  id                            String    @id @default(uuid()) @db.Uuid
+  tokenHash                     String    @unique @db.Char(64)
+  plan                          Plan      @default(FREE)
+  /// End of the paid period from the last verified App Store transaction. Null with PLUS means a comped device.
+  planExpiresAt                 DateTime?
+  /// Links devices that share one App Store subscription so a single purchase can't unlock unlimited installs.
+  appStoreOriginalTransactionId String?   @db.VarChar(64)
+  createdAt                     DateTime  @default(now())
+  lastSeenAt                    DateTime  @default(now())
 
   stories Story[]
+
+  @@index([appStoreOriginalTransactionId])
 }
 
 model Story {

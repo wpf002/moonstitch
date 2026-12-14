@@ -3,6 +3,7 @@ import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { OpenAIImageGenerator } from "./images.js";
 import { AnthropicStoryWriter } from "./story/anthropic.js";
+import { storeKitVerifiers } from "./subscriptions.js";
 
 const config = loadConfig();
 const prisma = createPrisma(config.DATABASE_URL);
@@ -19,6 +20,7 @@ const { app, illustrator } = await buildApp({
     config.IMAGE_PROVIDER === "openai"
       ? new OpenAIImageGenerator(config.OPENAI_API_KEY, config.OPENAI_IMAGE_MODEL)
       : null,
+  storeKit: storeKitVerifiers(config),
 });
 
 const shutdown = async (signal: string) => {

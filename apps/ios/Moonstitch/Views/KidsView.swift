@@ -5,6 +5,7 @@ struct KidsView: View {
     @Query(sort: \Kid.createdAt) private var kids: [Kid]
     @State private var editing: Kid?
     @State private var adding = false
+    @State private var showingPlus = false
     @Environment(Account.self) private var account
 
     private var canAdd: Bool { account.canAddKid(currentCount: kids.count) }
@@ -18,10 +19,15 @@ struct KidsView: View {
                             .buttonStyle(PressableStyle())
                     }
                     if !canAdd, let max = account.me?.maxKids {
-                        Label(account.isPlus ? "\(max) Kids Max" : "Plus Adds Up to 4 Kids", systemImage: "sparkles")
-                            .font(Typeface.ui(.footnote, weight: .semibold))
-                            .foregroundStyle(Palette.lamp)
-                            .padding(.top, Space.s)
+                        if account.isPlus {
+                            Label("\(max) Kids Max", systemImage: "sparkles")
+                                .font(Typeface.ui(.footnote, weight: .semibold))
+                                .foregroundStyle(Palette.haze)
+                                .padding(.top, Space.s)
+                        } else {
+                            PlusLink("Plus Adds Up to 4 Kids") { showingPlus = true }
+                                .padding(.top, Space.s)
+                        }
                     }
                     Label("Names Stay on This Phone", systemImage: "lock.fill")
                         .font(Typeface.ui(.footnote, weight: .medium))
@@ -49,6 +55,7 @@ struct KidsView: View {
             }
             .sheet(item: $editing) { KidEditorView(kid: $0) }
             .sheet(isPresented: $adding) { KidEditorView(kid: nil) }
+            .sheet(isPresented: $showingPlus) { PlusView() }
             .task { await account.refresh() }
         }
     }

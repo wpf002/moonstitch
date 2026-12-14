@@ -8,15 +8,15 @@ API built and tested against Postgres (23 tests). iOS app builds and passes its 
 
 ## Stack
 
-| Layer         | Choice                                                             |
-| ------------- | ------------------------------------------------------------------ |
+| Layer         | Choice                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | iOS app       | SwiftUI, SwiftData, Kokoro neural voice via sherpa-onnx v1.13.4 (on-device), AVSpeechSynthesizer + Personal Voice fallback (iOS 17+) |
-| API           | Fastify 5, TypeScript (strict)                                     |
-| Story model   | Claude via `@anthropic-ai/sdk` (writer + separate safety reviewer) |
-| Illustrations | OpenAI Images API (`gpt-image-2`), optional                        |
-| ORM / DB      | Prisma 7 (driver adapter `@prisma/adapter-pg`) / Postgres          |
-| Monorepo      | pnpm workspaces + Turborepo                                        |
-| Hosting       | Railway                                                            |
+| API           | Fastify 5, TypeScript (strict)                                                                                                       |
+| Story model   | Claude via `@anthropic-ai/sdk` (writer + separate safety reviewer)                                                                   |
+| Illustrations | OpenAI Images API (`gpt-image-2`), optional                                                                                          |
+| ORM / DB      | Prisma 7 (driver adapter `@prisma/adapter-pg`) / Postgres                                                                            |
+| Monorepo      | pnpm workspaces + Turborepo                                                                                                          |
+| Hosting       | Railway                                                                                                                              |
 
 No Next.js app: the iOS app is the only client.
 
@@ -47,25 +47,29 @@ Debug builds talk to `http://localhost:3000`; Release builds use the URL in `app
 
 ## Environment variables
 
-| Name                        | Required                   | Where to get it                                            |
-| --------------------------- | -------------------------- | ---------------------------------------------------------- |
-| `DATABASE_URL`              | Yes                        | Local Postgres, or `${{Postgres.DATABASE_URL}}` on Railway |
-| `TEST_DATABASE_URL`         | For tests                  | A second local database; tests truncate its tables         |
-| `ANTHROPIC_API_KEY`         | Yes in production          | console.anthropic.com > API Keys                           |
-| `STORY_MODEL`               | No (`claude-sonnet-5-5`)   | Model that writes stories                                  |
-| `SAFETY_MODEL`              | No (`claude-haiku-5-5`)    | Model that reviews each story                              |
-| `IMAGE_PROVIDER`            | No (`none`)                | `openai` to draw pictures, `none` for text only            |
-| `OPENAI_API_KEY`            | If `IMAGE_PROVIDER=openai` | platform.openai.com > API keys                             |
-| `OPENAI_IMAGE_MODEL`        | No (`gpt-image-2`)         | OpenAI image model                                         |
-| `FREE_DAILY_STORIES`        | No (1)                     | Stories per free device per local day                      |
-| `PLUS_DAILY_STORIES`        | No (20)                    | Stories per Plus device per local day                      |
-| `GLOBAL_DAILY_STORY_CAP`    | No (500)                   | Hard cap across all devices per day (cost breaker)         |
-| `FREE_IMAGES_PER_STORY`     | No (1)                     | Free devices get the cover only; Plus gets every page      |
-| `FREE_LIBRARY_STORIES`      | No (7)                     | Stories a free device sees in its Library                  |
-| `FREE_MAX_KIDS`             | No (1)                     | Kid profiles on a free device                              |
-| `PLUS_MAX_KIDS`             | No (4)                     | Kid profiles on a Plus device                              |
-| `TRUST_PROXY`               | On Railway                 | `true` behind Railway's proxy so rate limits see real IPs  |
-| `PORT`, `HOST`, `LOG_LEVEL` | No                         | Defaults 3000, 0.0.0.0, info                               |
+| Name                        | Required                           | Where to get it                                                                                                                           |
+| --------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`              | Yes                                | Local Postgres, or `${{Postgres.DATABASE_URL}}` on Railway                                                                                |
+| `TEST_DATABASE_URL`         | For tests                          | A second local database; tests truncate its tables                                                                                        |
+| `ANTHROPIC_API_KEY`         | Yes in production                  | console.anthropic.com > API Keys                                                                                                          |
+| `STORY_MODEL`               | No (`claude-sonnet-5-5`)           | Model that writes stories                                                                                                                 |
+| `SAFETY_MODEL`              | No (`claude-haiku-5-5`)            | Model that reviews each story                                                                                                             |
+| `IMAGE_PROVIDER`            | No (`none`)                        | `openai` to draw pictures, `none` for text only                                                                                           |
+| `OPENAI_API_KEY`            | If `IMAGE_PROVIDER=openai`         | platform.openai.com > API keys                                                                                                            |
+| `OPENAI_IMAGE_MODEL`        | No (`gpt-image-2`)                 | OpenAI image model                                                                                                                        |
+| `FREE_DAILY_STORIES`        | No (1)                             | Stories per free device per local day                                                                                                     |
+| `PLUS_DAILY_STORIES`        | No (20)                            | Stories per Plus device per local day                                                                                                     |
+| `GLOBAL_DAILY_STORY_CAP`    | No (500)                           | Hard cap across all devices per day (cost breaker)                                                                                        |
+| `FREE_IMAGES_PER_STORY`     | No (1)                             | Free devices get the cover only; Plus gets every page                                                                                     |
+| `FREE_LIBRARY_STORIES`      | No (7)                             | Stories a free device sees in its Library                                                                                                 |
+| `FREE_MAX_KIDS`             | No (1)                             | Kid profiles on a free device                                                                                                             |
+| `PLUS_MAX_KIDS`             | No (4)                             | Kid profiles on a Plus device                                                                                                             |
+| `STOREKIT_ENVIRONMENT`      | `production` in production         | `xcode` (default) trusts the simulator's StoreKit file unsigned; `production` checks Apple's signature and accepts Production and Sandbox |
+| `APPLE_APP_ID`              | If `production` StoreKit           | App Store Connect > App Information > Apple ID                                                                                            |
+| `APPLE_BUNDLE_ID`           | No (`com.fotiventures.moonstitch`) | Must match the app's bundle ID                                                                                                            |
+| `SUBSCRIPTION_MAX_DEVICES`  | No (10)                            | Devices one App Store subscription can unlock                                                                                             |
+| `TRUST_PROXY`               | On Railway                         | `true` behind Railway's proxy so rate limits see real IPs                                                                                 |
+| `PORT`, `HOST`, `LOG_LEVEL` | No                                 | Defaults 3000, 0.0.0.0, info                                                                                                              |
 
 ## Project structure
 
@@ -84,17 +88,18 @@ railway.json        Railway build/start config for the API service
 
 All `/v1` routes except `POST /v1/devices` need `Authorization: Bearer ms_...`.
 
-| Route                    | What it does                                             |
-| ------------------------ | -------------------------------------------------------- |
-| `GET /health`            | Checks the database                                      |
-| `POST /v1/devices`       | Registers an install, returns its token (10/hour per IP) |
-| `GET /v1/me`             | Plan, tonight's quota and plan limits (send `X-Time-Zone`) |
-| `POST /v1/stories`       | Writes, checks and saves a story; queues illustrations   |
-| `GET /v1/stories`        | Caller's stories, newest first, with cover URL           |
-| `GET /v1/stories/:id`    | One story with page image status                         |
-| `POST /v1/stories/:id/report` | Report a story (scary, unsafe, not_sleepy, other); hides it |
-| `DELETE /v1/stories/:id` | Deletes a story and its pictures                         |
-| `GET /v1/images/:id`     | JPEG for one page (owner only)                           |
+| Route                           | What it does                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| `GET /health`                   | Checks the database                                                                     |
+| `POST /v1/devices`              | Registers an install, returns its token (10/hour per IP)                                |
+| `GET /v1/me`                    | Plan, tonight's quota and plan limits (send `X-Time-Zone`)                              |
+| `POST /v1/stories`              | Writes, checks and saves a story; queues illustrations                                  |
+| `GET /v1/stories`               | Caller's stories, newest first, with cover URL                                          |
+| `GET /v1/stories/:id`           | One story with page image status                                                        |
+| `POST /v1/subscriptions/verify` | Checks a StoreKit 2 signed transaction and sets Plus; returns the same body as `/v1/me` |
+| `POST /v1/stories/:id/report`   | Report a story (scary, unsafe, not_sleepy, other); hides it                             |
+| `DELETE /v1/stories/:id`        | Deletes a story and its pictures                                                        |
+| `GET /v1/images/:id`            | JPEG for one page (owner only)                                                          |
 
 ## How a story gets made
 
@@ -111,7 +116,7 @@ Railway project with two services: `Postgres` and `moonstitch-api` (this repo, r
 
 1. Create the project and add Postgres.
 2. Add a service from the GitHub repo. `railway.json` sets the build and start commands; migrations run on every start (`prisma migrate deploy`).
-3. Set variables on `moonstitch-api`: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `IMAGE_PROVIDER=openai`, `TRUST_PROXY=true`, `NODE_ENV=production`.
+3. Set variables on `moonstitch-api`: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `IMAGE_PROVIDER=openai`, `TRUST_PROXY=true`, `NODE_ENV=production`, `STOREKIT_ENVIRONMENT=production`, `APPLE_APP_ID`.
 4. Generate a domain, then put it in `apps/ios/Moonstitch/Config/Release.xcconfig`.
 
 Deploy by pushing to `main`, or `railway up` from the repo root.

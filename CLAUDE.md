@@ -27,10 +27,11 @@ xcodebuild -project apps/ios/Moonstitch.xcodeproj -scheme Moonstitch \
 - `apps/api/src/app.ts`: every route, quota checks, error handler. `buildApp(deps)` takes the writer and image generator so tests inject fakes.
 - `apps/api/src/story/`: `anthropic.ts` (prompts + forced tool calls), `checks.ts` (deterministic checks), `generate.ts` (write, check, review, one retry).
 - `apps/api/src/images.ts`: OpenAI image generator and the in-process `Illustrator` queue.
+- `apps/api/src/subscriptions.ts`: StoreKit verifiers (Apple root CA in `apps/api/certs`), plan period rules. Tests sign transactions with a throwaway chain from `test/app-store.ts`.
 - `apps/api/src/auth.ts`: device tokens (`ms_` + 32 random bytes, only the SHA-256 is stored).
 - `packages/types`: zod request schema and the `{{HERO}}` / `{{SIDEKICK}}` tokens. Shared by API and tests.
 - `packages/db`: Prisma 7 schema, migrations, `createPrisma()` with the pg driver adapter.
-- `apps/ios/Moonstitch`: SwiftUI app. `API/APIClient.swift` (actor, Keychain token), `Story/Personalizer.swift` (fills names), `Story/Narrator.swift` (voice ranking, SSML pacing, sentence split, playback), `Story/NeuralVoice.swift` (Kokoro speakers, sherpa-onnx C API, AVAudioEngine clip player), `Story/MoonPhase.swift`, `Theme/` (palette, type, stitched components), `Views/`.
+- `apps/ios/Moonstitch`: SwiftUI app. `API/APIClient.swift` (actor, Keychain token), `Story/Personalizer.swift` (fills names), `Story/Narrator.swift` (voice ranking, SSML pacing, sentence split, playback), `Story/NeuralVoice.swift` (Kokoro speakers, sherpa-onnx C API, AVAudioEngine clip player), `Story/MoonPhase.swift`, `Store/PlusStore.swift` (StoreKit 2; `apps/ios/Moonstitch.storekit` drives the simulator and tests), `Theme/` (palette, type, stitched components), `Views/`.
 
 ## Rules
 

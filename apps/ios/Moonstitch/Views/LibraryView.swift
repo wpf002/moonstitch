@@ -12,6 +12,7 @@ struct LibraryView: View {
     @State private var error: String?
     @State private var opened: OpenedStory?
     @State private var opening: String?
+    @State private var showingPlus = false
 
     private var latest: StorySummaryDTO? { stories.first }
     private var earlier: [StorySummaryDTO] { Array(stories.dropFirst()) }
@@ -46,9 +47,7 @@ struct LibraryView: View {
                     }
                 }
                 if let limit = account.me?.libraryLimit, !account.isPlus, stories.count >= limit {
-                    Label("Free Keeps the Last \(limit) Stories", systemImage: "sparkles")
-                        .font(Typeface.ui(.footnote, weight: .semibold))
-                        .foregroundStyle(Palette.lamp)
+                    PlusLink("Free Keeps the Last \(limit) Stories") { showingPlus = true }
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -61,6 +60,7 @@ struct LibraryView: View {
             .overlay { emptyState }
             .safeAreaInset(edge: .bottom) { errorBanner }
             .navigationTitle("Library")
+            .sheet(isPresented: $showingPlus) { PlusView() }
             .refreshable { await load() }
             .task { await load() }
             .fullScreenCover(item: $opened, onDismiss: { Task { await load() } }) {
