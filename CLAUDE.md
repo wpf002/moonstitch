@@ -65,9 +65,6 @@ Not verified yet. Do these first, in order:
 4. **Illustrations.** Set `IMAGE_PROVIDER=openai` and `OPENAI_API_KEY`, create a story, poll `GET /v1/stories/:id` until page 0 is `READY`, and look at the JPEG.
 5. **End to end.** Run the app in the simulator against `pnpm dev`: add a kid, write a story, see the name filled in, hear narration, see the cover arrive, find it in Library, delete it.
 
-## Next features (after the above)
+## Next features
 
-1. StoreKit 2 subscription for Plus. Verify the signed transaction on the server (App Store Server API) and set `Device.plan`. Never trust a plan sent by the client.
-2. App Attest on `POST /v1/devices` so tokens can't be minted in bulk.
-4. Railway deploy (README > Deploy), then put the real domain in `apps/ios/Moonstitch/Config/Release.xcconfig`.
-5. Move images from Postgres `bytea` to a Railway bucket before real traffic.
+`docs/roadmap.md` is the ordered feature list. Rules that still apply to it: never trust a plan sent by the client (verify the StoreKit transaction on the server), and App Attest guards `POST /v1/devices`. Deploy (README > Deploy) and moving images from Postgres `bytea` to a bucket wait until launch.
