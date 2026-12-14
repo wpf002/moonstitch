@@ -13,6 +13,9 @@ struct ReaderView: View {
     @State private var autoTurn = false
     @State private var choosingVoice = false
     @State private var reporting = false
+    @State private var sleepTimer: SleepTimer = .off
+    @State private var lightsOff = false
+    @State private var nowPlaying = NowPlaying()
     @State private var reportError: String?
     private let kid: Kid?
     private let personalizer: Personalizer
@@ -49,18 +52,37 @@ struct ReaderView: View {
             topBar
         }
         .safeAreaInset(edge: .bottom) { controls }
+        .overlay {
+            if lightsOff {
+                LightsOffView(isPlaying: narrator.isPlaying) { withAnimation(.easeOut(duration: 0.3)) { lightsOff = false } }
+                    .transition(.opacity)
+            }
+        }
         .statusBarHidden()
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             narrator.onPageFinished = advance
             page = resumePage()
+            nowPlaying.attach(play: playCurrentPage, pause: narrator.stop, toggle: togglePlayback)
         }
         .onDisappear {
             narrator.stop()
+            nowPlaying.detach()
             UIApplication.shared.isIdleTimerDisabled = false
+        }
+        // With the lights off the phone may lock; narration carries on and the lock screen can pause it.
+        .onChange(of: lightsOff) { _, off in UIApplication.shared.isIdleTimerDisabled = !off }
+        .onChange(of: narrator.isPlaying) { updateNowPlaying() }
+        .task(id: sleepTimer) {
+            guard let duration = sleepTimer.duration else { return }
+            try? await Task.sleep(for: duration)
+            guard !Task.isCancelled else { return }
+            narrator.stop()
+            sleepTimer = .off
         }
         .onChange(of: page) { _, newPage in
             rememberPage(newPage)
+            updateNowPlaying()
             // Keep reading when the listener swipes; follow along when narration turns the page.
             if autoTurn || narrator.isPlaying { narrator.play(personalizer.apply(pages[newPage].text)) }
             autoTurn = false
@@ -83,6 +105,19 @@ struct ReaderView: View {
         } message: {
             Text(reportError ?? "")
         }
+    }
+
+    private func playCurrentPage() {
+        narrator.play(personalizer.apply(pages[page].text))
+    }
+
+    private func togglePlayback() {
+        if narrator.isPlaying { narrator.stop() } else { playCurrentPage() }
+    }
+
+    private func updateNowPlaying() {
+        nowPlaying.update(title: personalizer.apply(story.title), page: page, pageCount: pages.count,
+                          isPlaying: narrator.isPlaying)
     }
 
     private func savedLink() -> SavedStory? {
@@ -139,6 +174,15 @@ struct ReaderView: View {
 
             Menu {
                 Button { narrator.stop(); choosingVoice = true } label: { Label("Voice", systemImage: "waveform") }
+                Picker(selection: $sleepTimer) {
+                    ForEach(SleepTimer.allCases) { Text($0.label).tag($0) }
+                } label: {
+                    Label("Sleep Timer", systemImage: "timer")
+                }
+                .pickerStyle(.menu)
+                Button { withAnimation(.easeIn(duration: 0.4)) { lightsOff = true } } label: {
+                    Label("Lights Off", systemImage: "moon.zzz")
+                }
                 Button(role: .destructive) { narrator.stop(); reporting = true } label: {
                     Label("Report Story", systemImage: "flag")
                 }
@@ -161,7 +205,7 @@ struct ReaderView: View {
             turnButton("chevron.left", label: "Previous Page", disabled: page == 0) { page = max(0, page - 1) }
 
             Button {
-                if narrator.isPlaying { narrator.stop() } else { narrator.play(personalizer.apply(pages[page].text)) }
+                togglePlayback()
             } label: {
                 Image(systemName: narrator.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 26, weight: .semibold))

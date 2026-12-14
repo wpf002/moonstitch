@@ -10,7 +10,7 @@ Built from the product plan in `docs/market-research.md` (section 5). Ordered so
 | 2 | Reliable generation | Progress steps while writing, a client timeout with one retry, and a failed story never counts against the quota. | done |
 | 3 | Report Story and AI label | Every story shows "Written by AI" and a Report button. Reports are stored server-side with a reason; the story is hidden on the reporting device. | done |
 | 4 | Offline library and resume | Opened stories and their pictures are saved on the phone, play with no network, and reopen on the last page read. | done |
-| 5 | Bedtime player | Sleep timer, dimmed audio-only mode, lock-screen and Control Center play/pause. | next |
+| 5 | Bedtime player | Sleep timer, dimmed audio-only mode, lock-screen and Control Center play/pause. | done |
 | 6 | Plus subscription | StoreKit 2: $7.99/mo or $49.99/yr with a 7-day trial, restore, Family Sharing. The server verifies the signed transaction and sets `Device.plan`; the client never sends a plan. | next |
 | 7 | Privacy and parental gate | Privacy policy, `PrivacyInfo.xcprivacy`, App Privacy answers, a parental gate before purchase and outside links, no third-party analytics. | next |
 | 8 | App Attest | `POST /v1/devices` requires an App Attest assertion so free quotas can't be farmed. | next |
