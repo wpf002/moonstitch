@@ -39,7 +39,7 @@ struct WelcomeView: View {
                     Text("Moonstitch")
                         .font(Typeface.title(48))
                         .foregroundStyle(Palette.moon)
-                    Text("A new story every night, starring your kid.")
+                    Text("One story. One kid. Tonight.")
                         .font(Typeface.story(22))
                         .foregroundStyle(Palette.moon.opacity(0.82))
                         .lineSpacing(4)
