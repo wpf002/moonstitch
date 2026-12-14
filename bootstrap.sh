@@ -178,14 +178,19 @@ OPENAI_API_KEY=
 OPENAI_IMAGE_MODEL=gpt-image-2
 
 # --- Limits ---
-# Stories a free device can create per UTC day
-FREE_DAILY_STORIES=3
-# Stories a Plus device can create per UTC day
+# Stories a free device can create per local day (the app sends its time zone)
+FREE_DAILY_STORIES=1
+# Stories a Plus device can create per local day
 PLUS_DAILY_STORIES=20
 # Hard cap on stories across ALL devices per UTC day (cost circuit breaker)
 GLOBAL_DAILY_STORY_CAP=500
 # Illustrations per story: free devices get the cover only, Plus gets every page
 FREE_IMAGES_PER_STORY=1
+# Library size on free devices (older stories stay stored and reappear on Plus)
+FREE_LIBRARY_STORIES=7
+# Kid profiles per plan
+FREE_MAX_KIDS=1
+PLUS_MAX_KIDS=4
 EOF
 
 echo "== packages/config"

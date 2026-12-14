@@ -120,7 +120,10 @@ export class AnthropicStoryWriter implements StoryWriter {
   }
 }
 
-function parsedOutput<T>(res: { stop_reason: string | null; parsed_output: T | null }, label: string): T {
+function parsedOutput<T>(
+  res: { stop_reason: string | null; parsed_output: T | null },
+  label: string,
+): T {
   if (res.stop_reason === "refusal") throw new Error(`model refused to write the ${label}`);
   if (res.stop_reason === "max_tokens") throw new Error(`${label} was cut off at max_tokens`);
   if (res.parsed_output === null) throw new Error(`model returned no ${label}`);

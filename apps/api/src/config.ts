@@ -19,10 +19,13 @@ const Env = z
     IMAGE_PROVIDER: z.enum(["openai", "none"]).default("none"),
     OPENAI_API_KEY: z.string().default(""),
     OPENAI_IMAGE_MODEL: z.string().default("gpt-image-2"),
-    FREE_DAILY_STORIES: z.coerce.number().int().min(0).default(3),
+    FREE_DAILY_STORIES: z.coerce.number().int().min(0).default(1),
     PLUS_DAILY_STORIES: z.coerce.number().int().min(0).default(20),
     GLOBAL_DAILY_STORY_CAP: z.coerce.number().int().min(0).default(500),
     FREE_IMAGES_PER_STORY: z.coerce.number().int().min(0).default(1),
+    FREE_LIBRARY_STORIES: z.coerce.number().int().min(1).default(7),
+    FREE_MAX_KIDS: z.coerce.number().int().min(1).default(1),
+    PLUS_MAX_KIDS: z.coerce.number().int().min(1).default(4),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.ANTHROPIC_API_KEY) {

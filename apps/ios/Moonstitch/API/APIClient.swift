@@ -44,6 +44,9 @@ struct MeDTO: Decodable {
     let plan: String
     let storiesToday: Int
     let dailyLimit: Int
+    let maxKids: Int
+    let libraryLimit: Int?
+    let allPagesIllustrated: Bool
 
     var remaining: Int { max(0, dailyLimit - storiesToday) }
 }
@@ -134,6 +137,7 @@ actor APIClient {
         req.httpMethod = method
         let token = try await token()
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Time-Zone")
         if let body {
             req.httpBody = body
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")

@@ -12,10 +12,11 @@ struct TonightView: View {
     @State private var length: StoryLength = .medium
     @State private var writing = false
     @State private var error: String?
-    @State private var me: MeDTO?
+    @Environment(Account.self) private var account
     @State private var opened: OpenedStory?
 
     private var kid: Kid? { kids.first { $0.id == kidId } ?? kids.first }
+    private var me: MeDTO? { account.me }
     private var outOfStories: Bool { me?.remaining == 0 }
 
     var body: some View {
@@ -46,7 +47,7 @@ struct TonightView: View {
             }
             .safeAreaInset(edge: .bottom) { writeBar }
             .toolbar(.hidden, for: .navigationBar)
-            .task { me = try? await APIClient.shared.me() }
+            .task { await account.refresh() }
             .fullScreenCover(item: $opened) { open in
                 ReaderView(story: open.story, kid: open.kid)
             }
@@ -154,7 +155,7 @@ struct TonightView: View {
             .disabled(writing || kid == nil || outOfStories)
 
             if let me {
-                Text(outOfStories ? "That's Tonight's Stories. More Tomorrow." : "\(me.remaining) of \(me.dailyLimit) Left Today")
+                Text(quotaLabel(me))
                     .font(Typeface.ui(.caption, weight: .medium))
                     .foregroundStyle(Palette.haze)
                     .monospacedDigit()
@@ -170,6 +171,13 @@ struct TonightView: View {
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
         )
+    }
+
+    private func quotaLabel(_ me: MeDTO) -> String {
+        if outOfStories {
+            return me.dailyLimit == 1 ? "That's Tonight's Story. More Tomorrow." : "That's Tonight's Stories. More Tomorrow."
+        }
+        return me.dailyLimit == 1 ? "1 Story Tonight" : "\(me.remaining) of \(me.dailyLimit) Left Today"
     }
 
     private func write() async {
@@ -190,10 +198,10 @@ struct TonightView: View {
             let story = try await APIClient.shared.createStory(request)
             context.insert(SavedStory(storyId: story.id, kidId: kid.id))
             opened = OpenedStory(story: story, kid: kid)
-            me = try? await APIClient.shared.me()
+            await account.refresh()
         } catch {
             withAnimation { self.error = error.localizedDescription }
-            if (error as? APIError)?.isDailyLimit == true { me = try? await APIClient.shared.me() }
+            if (error as? APIError)?.isDailyLimit == true { await account.refresh() }
         }
     }
 }

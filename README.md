@@ -57,10 +57,13 @@ Debug builds talk to `http://localhost:3000`; Release builds use the URL in `app
 | `IMAGE_PROVIDER`            | No (`none`)                | `openai` to draw pictures, `none` for text only            |
 | `OPENAI_API_KEY`            | If `IMAGE_PROVIDER=openai` | platform.openai.com > API keys                             |
 | `OPENAI_IMAGE_MODEL`        | No (`gpt-image-2`)         | OpenAI image model                                         |
-| `FREE_DAILY_STORIES`        | No (3)                     | Stories per free device per UTC day                        |
-| `PLUS_DAILY_STORIES`        | No (20)                    | Stories per Plus device per UTC day                        |
+| `FREE_DAILY_STORIES`        | No (1)                     | Stories per free device per local day                      |
+| `PLUS_DAILY_STORIES`        | No (20)                    | Stories per Plus device per local day                      |
 | `GLOBAL_DAILY_STORY_CAP`    | No (500)                   | Hard cap across all devices per day (cost breaker)         |
 | `FREE_IMAGES_PER_STORY`     | No (1)                     | Free devices get the cover only; Plus gets every page      |
+| `FREE_LIBRARY_STORIES`      | No (7)                     | Stories a free device sees in its Library                  |
+| `FREE_MAX_KIDS`             | No (1)                     | Kid profiles on a free device                              |
+| `PLUS_MAX_KIDS`             | No (4)                     | Kid profiles on a Plus device                              |
 | `TRUST_PROXY`               | On Railway                 | `true` behind Railway's proxy so rate limits see real IPs  |
 | `PORT`, `HOST`, `LOG_LEVEL` | No                         | Defaults 3000, 0.0.0.0, info                               |
 
@@ -85,7 +88,7 @@ All `/v1` routes except `POST /v1/devices` need `Authorization: Bearer ms_...`.
 | ------------------------ | -------------------------------------------------------- |
 | `GET /health`            | Checks the database                                      |
 | `POST /v1/devices`       | Registers an install, returns its token (10/hour per IP) |
-| `GET /v1/me`             | Plan and today's quota                                   |
+| `GET /v1/me`             | Plan, tonight's quota and plan limits (send `X-Time-Zone`) |
 | `POST /v1/stories`       | Writes, checks and saves a story; queues illustrations   |
 | `GET /v1/stories`        | Caller's stories, newest first, with cover URL           |
 | `GET /v1/stories/:id`    | One story with page image status                         |

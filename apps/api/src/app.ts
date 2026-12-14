@@ -12,6 +12,7 @@ import {
 import { newDeviceToken, requireDevice } from "./auth.js";
 import type { Config } from "./config.js";
 import { Illustrator, type ImageGenerator } from "./images.js";
+import { parseTimeZone, planLimits, startOfLocalDay } from "./plans.js";
 import { generateStory } from "./story/generate.js";
 import { GenerationError, type StoryWriter } from "./story/types.js";
 
@@ -110,15 +111,29 @@ export async function buildApp(
     },
   );
 
-  const dailyLimit = (plan: "FREE" | "PLUS") =>
-    plan === "PLUS" ? config.PLUS_DAILY_STORIES : config.FREE_DAILY_STORIES;
+  const storiesSinceLocalMidnight = (
+    deviceId: string,
+    timeZoneHeader: string | string[] | undefined,
+  ) =>
+    prisma.story.count({
+      where: {
+        deviceId,
+        createdAt: { gte: startOfLocalDay(new Date(), parseTimeZone(timeZoneHeader)) },
+      },
+    });
 
   app.get("/v1/me", { preHandler: auth }, async (req): Promise<MeDto> => {
     const device = req.device!;
-    const storiesToday = await prisma.story.count({
-      where: { deviceId: device.id, createdAt: { gte: startOfUtcDay() } },
-    });
-    return { plan: device.plan, storiesToday, dailyLimit: dailyLimit(device.plan) };
+    const limits = planLimits(device.plan, config);
+    const storiesToday = await storiesSinceLocalMidnight(device.id, req.headers["x-time-zone"]);
+    return {
+      plan: device.plan,
+      storiesToday,
+      dailyLimit: limits.dailyStories,
+      maxKids: limits.maxKids,
+      libraryLimit: limits.libraryStories,
+      allPagesIllustrated: limits.illustratedPages === null,
+    };
   });
 
   app.post(
@@ -132,12 +147,12 @@ export async function buildApp(
         return reply.code(409).send({ error: "busy", message: "A story is already being written" });
       }
 
-      const since = startOfUtcDay();
+      const limits = planLimits(device.plan, config);
       const [mine, everyone] = await Promise.all([
-        prisma.story.count({ where: { deviceId: device.id, createdAt: { gte: since } } }),
-        prisma.story.count({ where: { createdAt: { gte: since } } }),
+        storiesSinceLocalMidnight(device.id, req.headers["x-time-zone"]),
+        prisma.story.count({ where: { createdAt: { gte: startOfUtcDay() } } }),
       ]);
-      if (mine >= dailyLimit(device.plan)) {
+      if (mine >= limits.dailyStories) {
         return reply.code(429).send({ error: "daily_limit", message: "No more stories today" });
       }
       if (everyone >= config.GLOBAL_DAILY_STORY_CAP) {
@@ -164,11 +179,7 @@ export async function buildApp(
         inFlight.delete(device.id);
       }
 
-      const imageCount = !illustrator.enabled
-        ? 0
-        : device.plan === "PLUS"
-          ? draft.pages.length
-          : config.FREE_IMAGES_PER_STORY;
+      const imageCount = !illustrator.enabled ? 0 : (limits.illustratedPages ?? draft.pages.length);
 
       const story = await prisma.story.create({
         data: {
@@ -204,16 +215,33 @@ export async function buildApp(
     },
   );
 
+  /** Free devices see only their newest stories; older ones stay stored for when they upgrade. */
+  async function oldestKeptStory(deviceId: string, limits: { libraryStories: number | null }) {
+    if (limits.libraryStories === null) return null;
+    const cutoff = await prisma.story.findFirst({
+      where: { deviceId, status: "READY" },
+      orderBy: { createdAt: "desc" },
+      skip: limits.libraryStories - 1,
+      select: { createdAt: true },
+    });
+    return cutoff?.createdAt ?? null;
+  }
+
   app.get(
     "/v1/stories",
     { preHandler: auth },
     async (req): Promise<{ stories: StorySummaryDto[] }> => {
       const q = ListQuery.parse(req.query);
+      const device = req.device!;
+      const oldestKept = await oldestKeptStory(device.id, planLimits(device.plan, config));
       const stories = await prisma.story.findMany({
         where: {
-          deviceId: req.device!.id,
+          deviceId: device.id,
           status: "READY",
-          ...(q.before ? { createdAt: { lt: new Date(q.before) } } : {}),
+          createdAt: {
+            ...(q.before ? { lt: new Date(q.before) } : {}),
+            ...(oldestKept ? { gte: oldestKept } : {}),
+          },
         },
         orderBy: { createdAt: "desc" },
         take: q.limit,

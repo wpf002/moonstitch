@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct MoonstitchApp: App {
+    @State private var account = Account()
+
     init() {
         Chrome.configure()
     }
@@ -10,6 +12,7 @@ struct MoonstitchApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .environment(account)
                 .preferredColorScheme(.dark)
                 .tint(Palette.lamp)
         }

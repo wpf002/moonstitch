@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LibraryView: View {
     @Environment(\.modelContext) private var context
+    @Environment(Account.self) private var account
     @Query private var kids: [Kid]
     @Query private var saved: [SavedStory]
 
@@ -43,6 +44,15 @@ struct LibraryView: View {
                     } header: {
                         SectionLabel("Earlier")
                     }
+                }
+                if let limit = account.me?.libraryLimit, !account.isPlus, stories.count >= limit {
+                    Label("Free Keeps the Last \(limit) Stories", systemImage: "sparkles")
+                        .font(Typeface.ui(.footnote, weight: .semibold))
+                        .foregroundStyle(Palette.lamp)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .padding(.vertical, Space.m)
                 }
             }
             .listStyle(.plain)
@@ -140,12 +150,14 @@ struct LibraryView: View {
     private func load() async {
         loading = true
         defer { loading = false }
+        async let plan: Void = account.refresh()
         do {
             stories = try await APIClient.shared.stories()
             error = nil
         } catch {
             self.error = error.localizedDescription
         }
+        await plan
     }
 
     private func open(_ s: StorySummaryDTO) async {

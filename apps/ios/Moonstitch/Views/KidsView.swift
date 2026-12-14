@@ -5,6 +5,9 @@ struct KidsView: View {
     @Query(sort: \Kid.createdAt) private var kids: [Kid]
     @State private var editing: Kid?
     @State private var adding = false
+    @Environment(Account.self) private var account
+
+    private var canAdd: Bool { account.canAddKid(currentCount: kids.count) }
 
     var body: some View {
         NavigationStack {
@@ -13,6 +16,12 @@ struct KidsView: View {
                     ForEach(kids) { kid in
                         Button { editing = kid } label: { KidCard(kid: kid) }
                             .buttonStyle(PressableStyle())
+                    }
+                    if !canAdd, let max = account.me?.maxKids {
+                        Label(account.isPlus ? "\(max) Kids Max" : "Plus Adds Up to 4 Kids", systemImage: "sparkles")
+                            .font(Typeface.ui(.footnote, weight: .semibold))
+                            .foregroundStyle(Palette.lamp)
+                            .padding(.top, Space.s)
                     }
                     Label("Names Stay on This Phone", systemImage: "lock.fill")
                         .font(Typeface.ui(.footnote, weight: .medium))
@@ -33,11 +42,14 @@ struct KidsView: View {
                         .foregroundStyle(Palette.night)
                         .frame(width: 36, height: 36)
                         .background(Palette.lamp, in: Circle())
+                        .opacity(canAdd ? 1 : 0.4)
                 }
+                .disabled(!canAdd)
                 .accessibilityLabel("Add Kid")
             }
             .sheet(item: $editing) { KidEditorView(kid: $0) }
             .sheet(isPresented: $adding) { KidEditorView(kid: nil) }
+            .task { await account.refresh() }
         }
     }
 }

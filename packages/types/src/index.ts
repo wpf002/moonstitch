@@ -83,6 +83,9 @@ export const MeDto = z.object({
   plan: z.enum(["FREE", "PLUS"]),
   storiesToday: z.number().int(),
   dailyLimit: z.number().int(),
+  maxKids: z.number().int(),
+  libraryLimit: z.number().int().nullable(),
+  allPagesIllustrated: z.boolean(),
 });
 export type MeDto = z.infer<typeof MeDto>;
 

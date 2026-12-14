@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { HERO } from "@moonstitch/types";
+import { startOfLocalDay } from "../src/plans.js";
 import {
   FakeImages,
   makeDraft,
@@ -18,6 +19,20 @@ async function register(app: FastifyInstance): Promise<string> {
 }
 
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+
+function storedStory(deviceId: string) {
+  return {
+    deviceId,
+    title: "A Quiet Night",
+    ageYears: 5,
+    pronoun: "she",
+    theme: "space",
+    mood: "calm",
+    lengthMinutes: 5,
+    interests: [],
+    model: "test",
+  };
+}
 
 beforeEach(resetDb);
 afterAll(async () => {
@@ -60,7 +75,50 @@ describe("devices and auth", () => {
     const { app } = await setup();
     const token = await register(app);
     const res = await app.inject({ method: "GET", url: "/v1/me", headers: bearer(token) });
-    expect(res.json()).toEqual({ plan: "FREE", storiesToday: 0, dailyLimit: 3 });
+    expect(res.json()).toEqual({
+      plan: "FREE",
+      storiesToday: 0,
+      dailyLimit: 3,
+      maxKids: 1,
+      libraryLimit: 7,
+      allPagesIllustrated: false,
+    });
+
+    await prisma().device.updateMany({ data: { plan: "PLUS" } });
+    const plus = await app.inject({ method: "GET", url: "/v1/me", headers: bearer(token) });
+    expect(plus.json()).toMatchObject({
+      plan: "PLUS",
+      dailyLimit: 20,
+      maxKids: 4,
+      libraryLimit: null,
+      allPagesIllustrated: true,
+    });
+  });
+
+  it("counts tonight's stories from the family's midnight, not UTC's", async () => {
+    const { app } = await setup();
+    const token = await register(app);
+    const device = await prisma().device.findFirstOrThrow();
+    const zone = "Pacific/Kiritimati";
+    const now = new Date();
+    const localMidnight = startOfLocalDay(now, zone).getTime();
+    const times = [localMidnight - 60_000, localMidnight + 60_000];
+    for (const t of times) {
+      await prisma().story.create({ data: { ...storedStory(device.id), createdAt: new Date(t) } });
+    }
+    const count = async (headers: Record<string, string>) =>
+      (
+        await app.inject({
+          method: "GET",
+          url: "/v1/me",
+          headers: { ...bearer(token), ...headers },
+        })
+      ).json().storiesToday;
+    const utcMidnight = startOfLocalDay(now, "UTC").getTime();
+
+    expect(await count({ "x-time-zone": zone })).toBe(1);
+    expect(await count({})).toBe(times.filter((t) => t >= utcMidnight).length);
+    expect(await count({ "x-time-zone": "Not/AZone" })).toBe(await count({}));
   });
 });
 
@@ -265,6 +323,29 @@ describe("reading stories", () => {
         .statusCode,
     ).toBe(204);
     expect(await prisma().storyPage.count()).toBe(0);
+  });
+
+  it("shows free devices only their newest stories and Plus devices all of them", async () => {
+    const { app } = await setup({ config: testConfig({ FREE_LIBRARY_STORIES: "2" }) });
+    const token = await register(app);
+    const device = await prisma().device.findFirstOrThrow();
+    const base = Date.UTC(2026, 0, 1);
+    for (let i = 0; i < 3; i++) {
+      await prisma().story.create({
+        data: {
+          ...storedStory(device.id),
+          title: `Story ${i}`,
+          createdAt: new Date(base + i * 60_000),
+        },
+      });
+    }
+    const titles = async () =>
+      (await app.inject({ method: "GET", url: "/v1/stories", headers: bearer(token) }))
+        .json()
+        .stories.map((s: { title: string }) => s.title);
+    expect(await titles()).toEqual(["Story 2", "Story 1"]);
+    await prisma().device.updateMany({ data: { plan: "PLUS" } });
+    expect(await titles()).toEqual(["Story 2", "Story 1", "Story 0"]);
   });
 });
 

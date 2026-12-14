@@ -6,7 +6,7 @@ Built from the product plan in `docs/market-research.md` (section 5). Ordered so
 
 | # | Feature | What ships | Status |
 | --- | --- | --- | --- |
-| 1 | Plan limits | Free: 1 new story per night, cover picture only, 1 kid profile, last 7 stories in Library. Plus: 20 a day, every page illustrated, up to 4 kids, unlimited Library. Limits live on the server; the app reads them from `GET /v1/me`. | next |
+| 1 | Plan limits | Free: 1 new story per night, cover picture only, 1 kid profile, last 7 stories in Library. Plus: 20 a day, every page illustrated, up to 4 kids, unlimited Library. Limits live on the server; the app reads them from `GET /v1/me`. | done |
 | 2 | Reliable generation | Progress steps while writing, a client timeout with one retry, and a failed story never counts against the quota. | next |
 | 3 | Report Story and AI label | Every story shows "Written by AI" and a Report button. Reports are stored server-side with a reason; the story is hidden on the reporting device. | next |
 | 4 | Offline library and resume | Opened stories and their pictures are saved on the phone, play with no network, and reopen on the last page read. | next |
