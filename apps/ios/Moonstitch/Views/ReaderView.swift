@@ -1,7 +1,10 @@
+import os
+import SwiftData
 import SwiftUI
 
 struct ReaderView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var narrator = Narrator()
 
@@ -14,6 +17,7 @@ struct ReaderView: View {
     private let kid: Kid?
     private let personalizer: Personalizer
 
+    private static let log = Logger(subsystem: "com.fotiventures.moonstitch", category: "reader")
     private static let pollAttempts = 45
     private static let pollInterval = Duration.seconds(4)
 
@@ -49,17 +53,23 @@ struct ReaderView: View {
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             narrator.onPageFinished = advance
+            page = resumePage()
         }
         .onDisappear {
             narrator.stop()
             UIApplication.shared.isIdleTimerDisabled = false
         }
         .onChange(of: page) { _, newPage in
+            rememberPage(newPage)
             // Keep reading when the listener swipes; follow along when narration turns the page.
             if autoTurn || narrator.isPlaying { narrator.play(personalizer.apply(pages[newPage].text)) }
             autoTurn = false
         }
-        .task { await pollForPictures() }
+        .task {
+            await keepOffline()
+            await pollForPictures()
+            await keepOffline()
+        }
         .sheet(isPresented: $choosingVoice) { VoicePickerView(narrator: narrator, heroName: kid?.name ?? "") }
         .confirmationDialog("Report Story", isPresented: $reporting, titleVisibility: .visible) {
             ForEach(ReportReason.allCases) { reason in
@@ -75,9 +85,37 @@ struct ReaderView: View {
         }
     }
 
+    private func savedLink() -> SavedStory? {
+        let id = story.id
+        let match = FetchDescriptor<SavedStory>(predicate: #Predicate { $0.storyId == id })
+        return try? context.fetch(match).first
+    }
+
+    /// Saved right away: autosave can be lost if the app is closed mid-story.
+    private func rememberPage(_ newPage: Int) {
+        guard let link = savedLink(), link.lastPage != newPage else { return }
+        link.lastPage = newPage
+        do {
+            try context.save()
+        } catch {
+            Self.log.error("couldn't save the page: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// A finished story starts over; an unfinished one opens where reading stopped.
+    private func resumePage() -> Int {
+        guard let last = savedLink()?.lastPage, last < pages.count - 1 else { return 0 }
+        return last
+    }
+
+    private func keepOffline() async {
+        await StoryShelf.shared.keep(story) { try await APIClient.shared.image(path: $0) }
+    }
+
     private func report(_ reason: ReportReason) async {
         do {
             try await APIClient.shared.reportStory(id: story.id, reason: reason)
+            await StoryShelf.shared.remove(id: story.id)
             dismiss()
         } catch {
             reportError = error.localizedDescription

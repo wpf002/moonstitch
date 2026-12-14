@@ -39,6 +39,8 @@ final class SavedStory {
     @Attribute(.unique) var storyId: String
     var kidId: UUID
     var createdAt: Date
+    /// Where reading stopped, so the story reopens there.
+    var lastPage: Int = 0
 
     init(storyId: String, kidId: UUID, createdAt: Date = .now) {
         self.storyId = storyId

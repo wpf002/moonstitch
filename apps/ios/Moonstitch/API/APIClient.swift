@@ -13,7 +13,7 @@ struct StoryRequest: Encodable {
     let sidekickKind: String?
 }
 
-struct StoryPageDTO: Decodable, Hashable {
+struct StoryPageDTO: Codable, Hashable {
     let index: Int
     let text: String
     let imageStatus: String
@@ -22,7 +22,7 @@ struct StoryPageDTO: Decodable, Hashable {
     var isWaitingForImage: Bool { imageStatus == "PENDING" }
 }
 
-struct StoryDTO: Decodable, Hashable, Identifiable {
+struct StoryDTO: Codable, Hashable, Identifiable {
     let id: String
     let title: String
     let theme: String
@@ -32,7 +32,7 @@ struct StoryDTO: Decodable, Hashable, Identifiable {
     let pages: [StoryPageDTO]
 }
 
-struct StorySummaryDTO: Decodable, Hashable, Identifiable {
+struct StorySummaryDTO: Codable, Hashable, Identifiable {
     let id: String
     let title: String
     let theme: String
@@ -173,6 +173,10 @@ actor APIClient {
 
     func image(path: String) async throws -> Data {
         if let hit = imageCache.object(forKey: path as NSString) { return hit as Data }
+        if let kept = await StoryShelf.shared.image(path: path) {
+            imageCache.setObject(kept as NSData, forKey: path as NSString)
+            return kept
+        }
         let data = try await raw("GET", path)
         imageCache.setObject(data as NSData, forKey: path as NSString)
         return data

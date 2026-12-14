@@ -156,8 +156,15 @@ struct LibraryView: View {
         do {
             stories = try await APIClient.shared.stories()
             error = nil
+            await StoryShelf.shared.keepOnly(ids: Set(stories.map(\.id)))
         } catch {
-            self.error = error.localizedDescription
+            let kept = await StoryShelf.shared.summaries()
+            if kept.isEmpty {
+                self.error = error.localizedDescription
+            } else {
+                stories = kept
+                self.error = "Offline. Showing Saved Stories."
+            }
         }
         await plan
     }
@@ -169,7 +176,11 @@ struct LibraryView: View {
             let story = try await APIClient.shared.story(id: s.id)
             opened = OpenedStory(story: story, kid: kid(for: s.id))
         } catch {
-            self.error = error.localizedDescription
+            if let kept = await StoryShelf.shared.story(id: s.id) {
+                opened = OpenedStory(story: kept, kid: kid(for: s.id))
+            } else {
+                self.error = error.localizedDescription
+            }
         }
     }
 
@@ -179,6 +190,7 @@ struct LibraryView: View {
         withAnimation { _ = stories.remove(at: index) }
         do {
             try await APIClient.shared.deleteStory(id: s.id)
+            await StoryShelf.shared.remove(id: s.id)
             if let link = saved.first(where: { $0.storyId == s.id }) { context.delete(link) }
         } catch {
             withAnimation { stories.insert(s, at: min(index, stories.count)) }

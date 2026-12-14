@@ -9,7 +9,7 @@ Built from the product plan in `docs/market-research.md` (section 5). Ordered so
 | 1 | Plan limits | Free: 1 new story per night, cover picture only, 1 kid profile, last 7 stories in Library. Plus: 20 a day, every page illustrated, up to 4 kids, unlimited Library. Limits live on the server; the app reads them from `GET /v1/me`. | done |
 | 2 | Reliable generation | Progress steps while writing, a client timeout with one retry, and a failed story never counts against the quota. | done |
 | 3 | Report Story and AI label | Every story shows "Written by AI" and a Report button. Reports are stored server-side with a reason; the story is hidden on the reporting device. | done |
-| 4 | Offline library and resume | Opened stories and their pictures are saved on the phone, play with no network, and reopen on the last page read. | next |
+| 4 | Offline library and resume | Opened stories and their pictures are saved on the phone, play with no network, and reopen on the last page read. | done |
 | 5 | Bedtime player | Sleep timer, dimmed audio-only mode, lock-screen and Control Center play/pause. | next |
 | 6 | Plus subscription | StoreKit 2: $7.99/mo or $49.99/yr with a 7-day trial, restore, Family Sharing. The server verifies the signed transaction and sets `Device.plan`; the client never sends a plan. | next |
 | 7 | Privacy and parental gate | Privacy policy, `PrivacyInfo.xcprivacy`, App Privacy answers, a parental gate before purchase and outside links, no third-party analytics. | next |
